@@ -90,12 +90,15 @@ class ModelFactory:
         
         if self.provider=="unsloth":
             key=spec.name
+            effort = os.environ.get("REASONING_EFFORT")
             self._clients[key]=ChatOpenAI(
                 model=self.model,
                 base_url=self.base_url,
                 api_key=self.api_key,
                 temperature=1,
-                disable_streaming=False
+                disable_streaming=False,
+                stream_usage=True,          # ask for the usage chunk, or the context meter has no real counts
+                reasoning_effort=effort,
             )
             return self._clients[key]
 
