@@ -22,8 +22,9 @@ from typing import Optional, TextIO
 from rich.console import Console
 from rich.text import Text
 
+"""✳""" #  this one 
 
-UNICODE_FRAMES = ["·", "✢", "✳", "✶", "✻", "✽", "✻", "✶", "✳", "✢", "·"]
+UNICODE_FRAMES = ["·", "✢", "✶", "✻", "✽", "✻", "✶", "✢", "·"]
 
 CLEAR_LINE = "\r\033[2K"
 
@@ -39,14 +40,14 @@ class ThinkingAnimation:
     def __init__(
         self,
         message: Optional[str] = None,           # fixed label; None = pick a random action per start()
-        base_style: str = "#e6796d",     # style for the spinner, action text and ellipsis
-        wave_style: str = "#91735F",  # style for the character the wave is currently on
-        speed: float = 12,                        # frames per second
+        base_style: str = "bold #e6796d",     # style for the spinner, action text and ellipsis
+        wave_style: str = "#998E83",  # style for the character the wave is currently on
+        speed: float = 10,                        # frames per second
         *,
         stream: Optional[TextIO] = None,         # defaults to sys.stdout at write time
         enabled: Optional[bool] = None,          # None = only when the stream is a TTY
         ascii_only: Optional[bool] = None,       # None = auto-detect from the stream encoding
-        first_frame_delay: float = 0.001,
+        first_frame_delay: float = 0,
     ):
         self.message = message
         self.base_style = base_style
@@ -157,8 +158,16 @@ class ThinkingAnimation:
             with self.lock:
                 out = self._out()
                 out.write(CLEAR_LINE)
-                self.console.print(self._label(frame, idx), end="", highlight=False)
+                self.console.print(self._label(frame, idx), end="")
                 out.flush()
                 self._drawn = True
             self._stop_event.wait(self.speed)
             idx += 1
+
+if __name__=="__main__":
+    import time
+    anim = ThinkingAnimation()
+    anim.start()
+    time.sleep(10)
+    anim.stop()
+    pass
