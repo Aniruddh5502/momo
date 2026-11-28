@@ -175,40 +175,15 @@ You should only use the edit tool to edit small sections at a time."""
         
     @tool
     def Read(filePath: str, start: int = 0, end: int = 200) -> str:
-        """Read a range of lines from a text file inside the project.
-
-        Use this to inspect source code or documentation. Returns the requested
-        lines prefixed with a header of the form "[Showing lines X-Y of N]", where
-        N is the total line count, so you can tell whether more content exists.
-
-        Args:
-            filePath: Path to the file, relative to the project root
-                (e.g. "src/main.py"). Absolute paths and paths that escape the
-                project root are rejected.
-            start: 0-based index of the first line to return (inclusive).
-                Negative values are treated as 0. Defaults to 0.
-            end: 0-based index one past the last line to return (exclusive).
-                Defaults to 200, which returns at most 200 lines. Pass -1 to read
-                through the end of the file. Values larger than the file length
-                are clamped to the end.
-
-        Line range examples:
-            - Lines 20 through 50 inclusive: start=20, end=51
-            - The first 100 lines: start=0, end=200 (the defaults)
-            - Everything from line 300 onward: start=300, end=-1
-            - Only the first line: start=0, end=1
-
+        """reading files with line specification.
+Args:
+    filePath: relative path to the file you want to read | No default value
+    start: from where you want to start reading. | Default value = 0
+    end: to which line the tool should read. | Default value = 200
+    - to read a file till the end, use end=-1
         Supported file types: .md, .txt, .py, .cpp, .c, .html, .css.
         Other extensions are rejected. Use a Python script to inspect the
         metadata of other file types instead.
-
-        Errors are returned as strings beginning with "Error:", including
-        when the file is missing, is not a regular file, is outside the project
-        root, has an unsupported extension, or when end <= start after
-        normalization. An empty file returns "File Is Empty".
-
-        Tip: if the header shows the file has more lines than you received,
-        call the tool again with a higher start value to continue reading.
         """
         try:
             full_path = (ctx.project_root / filePath).resolve()
@@ -244,7 +219,7 @@ You should only use the edit tool to edit small sections at a time."""
             body = "".join(selected)
 
             # Helpful header so the agent knows whether truncation occurred
-            header = f"[Showing lines {start}-{min(end, total) - 1} of {total}]\n"
+            header = f"[Showing lines {start+1}-{min(end, total)} of {total}]\n"
             return header + body
 
         except Exception as e:
@@ -258,7 +233,7 @@ You should only use the edit tool to edit small sections at a time."""
             
             Args:
                 path: File path relative to workspace (e.g. 'src/main.py')
-                old_str: Exact text to find — must appear exactly once, whitespace and indentation must match
+                old_str: Exact text to find - must appear exactly once, whitespace and indentation must match
                 new_str: Replacement text
             """
             import os
