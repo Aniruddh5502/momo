@@ -174,12 +174,12 @@ You should only use the edit tool to edit small sections at a time."""
             return f"Error writing file: {str(e)}"
         
     @tool
-    def Read(filePath: str, start: int = 0, end: int = 200) -> str:
+    def Read(filePath: str, start: int = 0, end: int = 500) -> str:
         """reading files with line specification.
 Args:
     filePath: relative path to the file you want to read | No default value
     start: from where you want to start reading. | Default value = 0
-    end: to which line the tool should read. | Default value = 200
+    end: to which line the tool should read. | Default value = 500
     - to read a file till the end, use end=-1
         Supported file types: .md, .txt, .py, .cpp, .c, .html, .css.
         Other extensions are rejected. Use a Python script to inspect the

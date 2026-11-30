@@ -9,6 +9,8 @@ load_dotenv()
 
 _PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
+num_ctx = int(os.environ.get("NUM_CTX",3000))
+temp    =   float(os.environ.get("TEMPERATURE",0.7))
 
 @dataclass
 class Settings:
@@ -18,11 +20,11 @@ class Settings:
     base_url: str = "https://openrouter.ai/api/v1"
     openrouter_url: str = "https://openrouter.ai/api/v1"
     model: str = os.environ.get("MODEL_NAME","")
-    num_ctx: int = 30000                 # must be >= max_context_tokens + headroom
-    max_context_tokens: int = 25000      # compaction threshold
+    num_ctx: int = num_ctx + 10000          # must be >= max_context_tokens + headroom
+    max_context_tokens: int = num_ctx       # compaction threshold
     keep_recent_messages: int = 4
     max_iterations: int = 250
-    temperature: float = 0.7
+    temperature: float = temp
     prompt_sections: tuple[str, ...] = ("soul", "user", "tool")
     # Phase 1: one DB for all projects (sessions are keyed by project_root).
     # Phase 2 moves this to <project>/.momo/sessions.db.
