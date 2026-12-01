@@ -91,6 +91,7 @@ class ModelFactory:
         if self.provider=="unsloth":
             key=spec.name
             effort = os.environ.get("REASONING_EFFORT")
+            reasoning = bool(os.environ.get("REASONING",False))
             self._clients[key]=ChatOpenAI(
                 model=self.model,
                 base_url=self.base_url,

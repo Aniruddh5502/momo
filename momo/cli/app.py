@@ -111,9 +111,10 @@ def main(argv: list[str] | None = None) -> None:
     prompt_session = _make_session()
     
     print(f"{'\n'*8}")
-    console.print(f"[{book_cloth}]{theme_char} Momo Bot[/]")
-    renderer.info(f"momo · {session.spec.model} · session {session.id[:8]} · /help for commands")
-    print("\n\n")
+    from momo.cli.start_page import draw_startpage
+    draw_startpage(session=session)
+    print("\n"*4)
+    
     while True:
         try:
             console.rule(style=f"{book_cloth}")
