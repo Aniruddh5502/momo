@@ -89,9 +89,12 @@ class ModelFactory:
             return self._clients[key]
         
         if self.provider=="unsloth":
+            
             key=spec.name
             effort = os.environ.get("REASONING_EFFORT")
-            reasoning = bool(os.environ.get("REASONING",False))
+            reasoning = bool(os.environ.get("REASONING",True))
+            preserve_thinking = bool(os.environ.get("PRESERVE_THINKING",True))
+            
             self._clients[key]=ChatOpenAI(
                 model=self.model,
                 base_url=self.base_url,
@@ -100,6 +103,10 @@ class ModelFactory:
                 disable_streaming=False,
                 stream_usage=True,          # ask for the usage chunk, or the context meter has no real counts
                 reasoning_effort=effort,
+                extra_body={
+                    "enable_thinking": reasoning,
+                    "preserve_thinking":preserve_thinking,
+                }
             )
             return self._clients[key]
 

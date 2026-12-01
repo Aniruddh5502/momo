@@ -17,8 +17,8 @@ def draw_startpage(session:Session):
     num_ctx = os.environ.get("NUM_CTX")
     provider = os.environ.get("PROVIDER")
 
-    console.print(Panel.fit(f"""
-Model           :   [{book_cloth}]{model[:(width-30)]}...[/]
+    console.print(Panel(f"""
+Model           :   [{book_cloth}]{model[:(width-30)]}[/]
 Conext Length   :   [{book_cloth}]{num_ctx} Tokens[/]
 Provider        :   [{book_cloth}]{provider}[/]
 Session         :   [{book_cloth}]{session.id[:8]}
