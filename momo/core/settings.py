@@ -20,7 +20,7 @@ class Settings:
     base_url: str = "https://openrouter.ai/api/v1"
     openrouter_url: str = "https://openrouter.ai/api/v1"
     model: str = os.environ.get("MODEL_NAME","")
-    num_ctx: int = num_ctx + 10000          # must be >= max_context_tokens + headroom
+    num_ctx: int = num_ctx + 5000          # must be >= max_context_tokens + headroom
     max_context_tokens: int = num_ctx       # compaction threshold
     keep_recent_messages: int = 4
     max_iterations: int = 250

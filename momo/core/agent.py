@@ -52,6 +52,23 @@ class AgentState(TypedDict):
     compaction: dict | None        # set only by a COMPACT node that compacted
 
 
+def split_inline_think(content, additional_kwargs: dict):
+    """Move reasoning out of the visible text when the server left it inline.
+
+    Some servers do not split reasoning into its own field and return it as
+    "...reasoning...</think>answer" in `content`. If no reasoning field was set, the text
+    before the closing tag becomes reasoning_content and only the answer stays in content.
+    Otherwise the reasoning field is used as it is.
+    """
+    if not isinstance(content, str) or "</think>" not in content or additional_kwargs.get("reasoning_content"):
+        return content, additional_kwargs
+    head, _, tail = content.partition("</think>")
+    reasoning = head.replace("<think>", "").strip()
+    if reasoning:
+        additional_kwargs["reasoning_content"] = reasoning
+    return tail.lstrip(), additional_kwargs
+
+
 def repair_dangling_tool_calls(messages: list[BaseMessage]) -> list[BaseMessage]:
     """Add placeholder ToolMessages for tool calls that never got a reply.
 
@@ -233,9 +250,10 @@ class Agent:
         exact = counts[1] if counts else 0
         if self.on_progress and exact:
             self.on_progress(exact - streamed)     # snap the counter to the exact number
+        content, extra = split_inline_think(merged.content, dict(merged.additional_kwargs))
         return AIMessage(
-            content=merged.content,
-            additional_kwargs=merged.additional_kwargs,
+            content=content,
+            additional_kwargs=extra,
             response_metadata=final_meta or merged.response_metadata,
             tool_calls=merged.tool_calls,
             invalid_tool_calls=merged.invalid_tool_calls,
