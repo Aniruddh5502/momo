@@ -48,6 +48,27 @@ def message_text(msg: BaseMessage) -> str:
     return "\n".join(parts)
 
 
+def split_inline_think(content, additional_kwargs: dict):
+    """Move reasoning out of the visible text when the server left it inline.
+
+    Some servers do not split reasoning into its own field and return it as
+    "...reasoning...</think>answer" in `content`. If no reasoning field was set, the text
+    before the closing tag becomes reasoning_content and only the answer stays in content.
+    Otherwise the reasoning field is used as it is.
+    """
+    if not isinstance(content, str) or "</think>" not in content or additional_kwargs.get("reasoning_content"):
+        return content, additional_kwargs
+    head, _, tail = content.partition("</think>")
+    reasoning = head.replace("<think>", "").strip()
+    if reasoning:
+        additional_kwargs["reasoning_content"] = reasoning
+    return tail.lstrip(), additional_kwargs
+
+
+class SummaryError(RuntimeError):
+    """The summarizer's reply cannot be used as a summary. The history is left unchanged."""
+
+
 def _message_tokens(msg: BaseMessage) -> int:
     n = estimate_tokens(message_text(msg))
     if isinstance(msg, AIMessage) and msg.tool_calls:
@@ -131,6 +152,7 @@ class CompactionResult:
     tokens_after: int
     dropped_ids: list[str] = field(default_factory=list)   # ids of messages replaced by the summary
     compacted: bool = False            # True when history was actually rewritten (ids may be missing)
+    error: str | None = None           # why compaction was skipped because the summary failed
 
 
 class Compactor:
@@ -152,7 +174,11 @@ class Compactor:
             return CompactionResult(messages, "", before, before, [], compacted=False)
 
         old, recent = messages[:cut], messages[cut:]
-        summary = self._summarize(old)
+        try:
+            summary = self._summarize(old)
+        except SummaryError as exc:
+            # Keep the full history. Dropping the old messages without a usable summary would lose them.
+            return CompactionResult(messages, "", before, before, [], compacted=False, error=str(exc))
         summary_msg = HumanMessage(
             content=SUMMARY_HEADER + summary,
             additional_kwargs={SUMMARY_FLAG: True},
@@ -186,13 +212,29 @@ class Compactor:
         return 0
 
     def _summarize(self, old: list[BaseMessage]) -> str:
+        """Return the summary text from the summarizer's reply, or raise SummaryError.
+
+        Only the answer is used. Reasoning is removed (in its own field or inline before
+        </think>), so it never becomes part of the summary. A reply that is empty, cut off
+        by the output limit, or left with an unclosed reasoning block is rejected.
+        """
         reply = self.summarizer.invoke(
             [
                 SystemMessage(content=SUMMARY_PROMPT),
                 HumanMessage(content=self._transcript(old)),
             ]
         )
-        return message_text(reply).strip()
+        extra = dict(getattr(reply, "additional_kwargs", None) or {})
+        text, _ = split_inline_think(message_text(reply), extra)
+        meta = getattr(reply, "response_metadata", None) or {}
+        if meta.get("finish_reason") == "length" or meta.get("done_reason") == "length":
+            raise SummaryError("the summarizer ran out of output tokens before finishing the summary")
+        text = text.strip()
+        if "<think>" in text or "</think>" in text:
+            raise SummaryError("the summarizer's reply has an unclosed reasoning block")
+        if not text:
+            raise SummaryError("the summarizer returned no text (its reasoning may have used the whole reply)")
+        return text
 
     @staticmethod
     def _transcript(messages: list[BaseMessage]) -> str:

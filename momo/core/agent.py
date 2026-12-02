@@ -12,7 +12,7 @@ harness persists and renders them.
 """
 from __future__ import annotations
 
-import json
+import json, time
 from typing import Callable, Iterator, TypedDict
 
 from langchain_core.messages import (
@@ -27,7 +27,7 @@ from langchain_core.tools import BaseTool
 from langgraph.graph import END, START, StateGraph
 from pydantic import ValidationError
 
-from momo.core.compactor import Compactor, estimate_tokens, message_text, real_token_counts
+from momo.core.compactor import Compactor, estimate_tokens, message_text, real_token_counts, split_inline_think
 from momo.core.events import Event, EventType
 from momo.core.spec import AgentSpec
 
@@ -50,23 +50,6 @@ class AgentState(TypedDict):
     retry: bool                    # reasoning asked for an immediate retry
     stop_reason: str | None
     compaction: dict | None        # set only by a COMPACT node that compacted
-
-
-def split_inline_think(content, additional_kwargs: dict):
-    """Move reasoning out of the visible text when the server left it inline.
-
-    Some servers do not split reasoning into its own field and return it as
-    "...reasoning...</think>answer" in `content`. If no reasoning field was set, the text
-    before the closing tag becomes reasoning_content and only the answer stays in content.
-    Otherwise the reasoning field is used as it is.
-    """
-    if not isinstance(content, str) or "</think>" not in content or additional_kwargs.get("reasoning_content"):
-        return content, additional_kwargs
-    head, _, tail = content.partition("</think>")
-    reasoning = head.replace("<think>", "").strip()
-    if reasoning:
-        additional_kwargs["reasoning_content"] = reasoning
-    return tail.lstrip(), additional_kwargs
 
 
 def repair_dangling_tool_calls(messages: list[BaseMessage]) -> list[BaseMessage]:
@@ -178,6 +161,9 @@ class Agent:
         if not self.compactor.tracker.needs_compaction(messages):
             return None
         result = self.compactor.compact(messages)
+        if result.error:
+            # Stop the turn and report it. Carrying on would re-summarize on every step.
+            raise RuntimeError(f"Context compaction failed: {result.error}")
         if not result.compacted:
             return None
         return {
@@ -277,7 +263,11 @@ class Agent:
                     call_id, name))
                 continue
             try:
-                out = tool.invoke(call)
+                # adding time stamp to tool calls
+                time_stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+
+                out = tool.invoke(call) + f"\nTIME_STAMP: {time_stamp}"
+
                 if not isinstance(out, ToolMessage):
                     out = ToolMessage(content=str(out), tool_call_id=call_id, name=name)
                 if not out.name:

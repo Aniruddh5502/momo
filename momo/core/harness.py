@@ -100,6 +100,10 @@ class Harness:
         agent = self._build_agent(session.spec, session.project_root)
         messages = self.store.load_messages(session.id)
         result = agent.compactor.compact(messages)
+        if result.error:
+            anim.stop()
+            self.renderer.info(f"Compaction failed, history kept as it was: {result.error}")
+            return
         if not result.compacted:
             self.renderer.info("Nothing to compact yet.")
             anim.stop()

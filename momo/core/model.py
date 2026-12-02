@@ -8,6 +8,7 @@ from __future__ import annotations
 import atexit
 import json
 import os
+import urllib.request
 from typing import TYPE_CHECKING, Any, Optional
 
 from langchain_core.messages import AIMessage
@@ -25,6 +26,25 @@ if TYPE_CHECKING:
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 # Field names some OpenAI-compatible servers use for the model's reasoning text.
 REASONING_FIELDS = ("reasoning_content", "reasoning")
+
+
+def fetch_server_context(base_url: str, api_key: str) -> int | None:
+    """Ask a llama.cpp-style server for its context size (the -c value it was started with).
+
+    OpenAI-compatible APIs have no per-request context setting, so the server's own
+    size is the only one that counts. Returns None when the server does not report it.
+    """
+    root = base_url.rstrip("/")
+    if root.endswith("/v1"):
+        root = root[: -len("/v1")]
+    try:
+        req = urllib.request.Request(root + "/props", headers={"Authorization": f"Bearer {api_key}"})
+        with urllib.request.urlopen(req, timeout=3) as resp:
+            data = json.loads(resp.read())
+        n_ctx = (data.get("default_generation_settings") or {}).get("n_ctx")
+        return int(n_ctx) if n_ctx else None
+    except Exception:
+        return None
 
 
 def env_bool(name: str, default: bool) -> bool:
@@ -107,8 +127,9 @@ class ModelFactory:
             if not self.api_key:
                 raise RuntimeError("UNSLOTH_API_KEY is not set in the .env file")
             self._clients:dict[tuple, ChatOpenAI] = {}
+            self._context_checked: set[int] = set()
             atexit.register(self.close)
-    
+
     def build(self, spec: AgentSpec, tools: list[BaseTool]) -> "Runnable":
         llm = self._client(spec)
         return llm.bind_tools(tools) if tools else llm
@@ -148,6 +169,7 @@ class ModelFactory:
         if self.provider=="unsloth":
             
             key=spec.name
+            self._check_server_context(spec.num_ctx)
             effort = os.environ.get("REASONING_EFFORT") or None
             reasoning = env_bool("REASONING", True)
             preserve_thinking = env_bool("PRESERVE_THINKING", True)
@@ -174,6 +196,24 @@ class ModelFactory:
                 }
             )
             return self._clients[key]
+
+    def _check_server_context(self, needed: int) -> None:
+        """Fail fast if the server's context is smaller than the agent's window.
+
+        Compaction summarizes at NUM_CTX, and the window is NUM_CTX + 5000. A server
+        started with a smaller -c would reject the request partway through a session.
+        If the server does not report its size, the check is skipped.
+        """
+        if needed in self._context_checked:
+            return
+        self._context_checked.add(needed)
+        actual = fetch_server_context(self.base_url, self.api_key)
+        if actual is not None and actual < needed:
+            raise RuntimeError(
+                f"The model server's context is {actual} tokens, but momo needs {needed}. "
+                f"Restart the Unsloth/llama.cpp server with a context size of at least {needed} "
+                f"(the -c option), or lower NUM_CTX in .env."
+            )
 
     def close(self) -> None:
         """Close the HTTP connections held by every cached client. Safe to call twice."""

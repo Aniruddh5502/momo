@@ -16,9 +16,13 @@ def draw_startpage(session:Session):
     model = os.environ.get("MODEL_NAME")
     num_ctx = os.environ.get("NUM_CTX")
     provider = os.environ.get("PROVIDER")
-
+    reasoning = os.environ.get("REASONING")
+    effort = os.environ.get("REASONING_EFFORT")
+    
     console.print(Panel(f"""
 Model           :   [{book_cloth}]{model[:(width-30)]}[/]
+Reasoning       :   [{book_cloth}]{reasoning}[/]
+Effort          :   [{book_cloth}]{effort}
 Conext Length   :   [{book_cloth}]{num_ctx} Tokens[/]
 Provider        :   [{book_cloth}]{provider}[/]
 Session         :   [{book_cloth}]{session.id[:8]}

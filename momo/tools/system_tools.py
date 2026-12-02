@@ -123,29 +123,25 @@ def create_system_tools(ctx: ToolContext):
             timeout: in seconds.
         """
         # timestamping all responses
-        time_stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         
         match = ABSOLUTE_PATH.search(command)
         if match:
             return f"""<WARNING>
         Command contains an absolute path ({match.group(0)!r}) and has been declined.
         Momo must use relative paths. The working directory is already the project root,
-        so drop any `cd` and write paths relative to it, e.g. `dir tests\\assisted_nn`.</WARNING>
-TIME_STAMP {time_stamp}
-        """
+        so drop any `cd` and write paths relative to it, e.g. `dir tests\\assisted_nn`.</WARNING>"""
 
         if NEEDS_APPROVAL.search(command):
             if ctx.confirm is None or not ctx.confirm(command):
                 return f"""<WARNING>User has Declined to run this command You must stop running commands like this and consult with the user</WARNING>
-TIME_STAMP {time_stamp}
             """
 
         try:
             result = _run(command, ctx.project_root, timeout)
         except subprocess.TimeoutExpired:
-            return f"Error: Command timed out after {timeout} seconds.\nTIME_STAMP {time_stamp}"
+            return f"Error: Command timed out after {timeout} seconds."
         except Exception as e:
-            return f"Error executing command: {e}\nTIME_STAMP {time_stamp}"
+            return f"Error executing command: {e}"
 
         output = (result.stdout or "").lstrip("\ufeff")
         error = _clean_stderr(result.stderr or "")
@@ -153,8 +149,8 @@ TIME_STAMP {time_stamp}
             error = f"Exit code {result.returncode}"
 
         if error and not output:
-            return f"Error: {error}\nTIME_STAMP {time_stamp}"
-        return f"Output:\n{output}\n\nErrors:\n{error}\nTIME_STAMP {time_stamp}" if error else str(output + f"TIME_STAMP {time_stamp}")
+            return f"Error: {error}"
+        return f"Output:\n{output}\n\nErrors:\n{error}" if error else str(output)
 
     Bash.description = Bash.description + f"\n\nShell: {_shell_blurb()}"
 
@@ -167,7 +163,6 @@ TIME_STAMP {time_stamp}
             filePath: Path to the file relative to project root.
             content: The text content to write.
         """
-        time_stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         try:
             full_path = (ctx.project_root / filePath).resolve()
 
@@ -177,19 +172,19 @@ TIME_STAMP {time_stamp}
             if full_path in protected:
                 return f"""
 You are not allowed to fully write/overwrite this file.
-You should only use the edit tool to edit small sections at a time.\nTIME_STAMP {time_stamp}"""
+You should only use the edit tool to edit small sections at a time."""
 
             # Security check: prevent writing outside project root
             if not full_path.is_relative_to(ctx.project_root.resolve()):
-                return f"Error: Access denied. Cannot write outside project root.\nTIME_STAMP {time_stamp}"
+                return f"Error: Access denied. Cannot write outside project root."
             
             # Create parent directories if they don't exist
             full_path.parent.mkdir(parents=True, exist_ok=True)
             
             full_path.write_text(content, encoding="utf-8")
-            return f"Successfully wrote to {filePath}\nTIME_STAMP {time_stamp}"
+            return f"Successfully wrote to {filePath}"
         except Exception as e:
-            return f"Error writing file: {str(e)}\nTIME_STAMP {time_stamp}"
+            return f"Error writing file: {str(e)}"
         
     @tool
     def Read(filePath: str, start: int = 0, end: int = 500) -> str:
@@ -203,25 +198,24 @@ You should only use the edit tool to edit small sections at a time.\nTIME_STAMP 
                 Other extensions are rejected. Use a Python script to inspect the
                 metadata of other file types instead.
         """
-        time_stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         try:
             full_path = (ctx.project_root / filePath).resolve()
 
             # Security check: Ensure the file is actually inside the project root
             if not full_path.is_relative_to(ctx.project_root.resolve()):
-                return f"Error: Access denied. Path {filePath} is outside the project root.\nTIME_STAMP {time_stamp}"
+                return f"Error: Access denied. Path {filePath} is outside the project root."
 
             if not full_path.exists():
-                return f"Error: File {filePath} not found.\nTIME_STAMP {time_stamp}"
+                return f"Error: File {filePath} not found."
             if not full_path.is_file():
-                return f"Error: {filePath} is not a file.\nTIME_STAMP {time_stamp}"
+                return f"Error: {filePath} is not a file."
             if full_path.suffix.lower() not in [".md", ".txt", ".py", ".cpp", ".c", ".html", ".css"]:
                 return f"""Error: You are not allowed to read {full_path.suffixes} file(file).
-            You should use python scripts to analyze the metadata of these files. \nTIME_STAMP {time_stamp}"""
+            You should use python scripts to analyze the metadata of these files."""
 
             content = full_path.read_text(encoding='utf-8')
             if content == "":
-                return f"File Is Empty. \nTIME_STAMP {time_stamp}"
+                return f"File Is Empty."
 
             lines = content.splitlines(keepends=True)
             total = len(lines)
@@ -232,13 +226,13 @@ You should only use the edit tool to edit small sections at a time.\nTIME_STAMP 
             if end == -1 or end > total:
                 end = total
             if end <= start:
-                return f"Error: end ({end}) must be greater than start ({start}).\nTIME_STAMP {time_stamp}"
+                return f"Error: end ({end}) must be greater than start ({start})."
 
             selected = lines[start:end]
             body = "".join(selected)
 
             # Helpful header so the agent knows whether truncation occurred
-            header = f"[Showing lines {start+1}-{min(end, total)} of {total}]\nTIME_STAMP {time_stamp}\nFile Content:\n"
+            header = f"[Showing lines {start+1}-{min(end, total)} of {total}]\nFile Content:\n"
             return header + body
 
         except Exception as e:
@@ -257,28 +251,27 @@ You should only use the edit tool to edit small sections at a time.\nTIME_STAMP 
             """
             import os
             from pathlib import Path
-            time_stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
             try:
                 # Resolve path relative to project root
                 full_path = Path(ctx.project_root) / path
                 if not full_path.exists():
-                    return f"Error: File not found at {full_path}\nTIME_STAMP {time_stamp}"
+                    return f"Error: File not found at {full_path}"
     
                 content = full_path.read_text(encoding="utf-8")
                 
                 # Count occurrences
                 count = content.count(old_str)
                 if count == 0:
-                    return f"Error: old_str not found in {path}.\nTIME_STAMP {time_stamp}"
+                    return f"Error: old_str not found in {path}."
                 if count > 1:
-                    return f"Error: old_str found {count} times in {path}. Please provide more context to make it unique.\nTIME_STAMP {time_stamp}"
+                    return f"Error: old_str found {count} times in {path}. Please provide more context to make it unique."
     
                 # Perform replacement
                 new_content = content.replace(old_str, new_str)
                 full_path.write_text(new_content, encoding="utf-8")
                 
-                return f"Successfully updated {path}.\nTIME_STAMP {time_stamp}"
+                return f"Successfully updated {path}."
             except Exception as e:
-                return f"Error during edit: {str(e)}\nTIME_STAMP {time_stamp}"
+                return f"Error during edit: {str(e)}"
 
     return [Bash, Write, Read, Edit]
