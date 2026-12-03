@@ -22,7 +22,7 @@ from typing import Optional, TextIO
 from rich.console import Console
 from rich.text import Text
 
-"""✳""" #  this one 
+"""✳""" #  this one not supported by Terminal
 
 UNICODE_FRAMES = ["·", "✢", "✶", "✻", "✽", "✻", "✶", "✢", "·"]
 
@@ -41,8 +41,8 @@ class ThinkingAnimation:
         self,
         message: Optional[str] = None,              # fixed label; None = pick a random action per start()
         base_style: str = "#f17746",              # style for the spinner, action text and ellipsis
-        wave_style: str = "#A88679",            # style for the character the wave is currently on
-        speed: float = 8,                        # frames per second
+        wave_style: str = "#cfbeb7",            # style for the character the wave is currently on
+        speed: float = 10,                        # frames per second
         *,
         stream: Optional[TextIO] = None,         # defaults to sys.stdout at write time
         enabled: Optional[bool] = None,          # None = only when the stream is a TTY
