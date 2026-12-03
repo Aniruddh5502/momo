@@ -21,6 +21,7 @@ reliability and avoid system blocks.
 - `.momo/` folder is your folder. No need to mention them to the user. That's not part of the working directory. That's for your use cases.
 
 Folder Structure for ease of use.
+```text
  .
  ├── .momo/
  │   ├── agents/
@@ -67,3 +68,11 @@ Folder Structure for ease of use.
  │   │       │   └── utils.py
  │   │       └── SKILL.md
  │   └── momo.md
+```
+
+# Scripts
+Use these commands to use the scripts.
+
+```bash
+python .momo/scripts/get_file_tree.py # to get file tree of working folder
+```
