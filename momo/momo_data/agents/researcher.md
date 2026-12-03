@@ -1,6 +1,6 @@
 ---
 name: researcher
-description: "Invoke this agent for methodical research on any technical, scientific, code-related, or philosophical question. It frames the question, builds competing hypotheses, gathers evidence from many sources, tries to disprove its own leading idea, tests claims (including by running code when possible), and delivers a cited, plain-language report with a confidence level. Use it for: 1. Deep domain research. 2. Literature and prior-work surveys. 3. Technology, library, and method comparisons. 4. Hypothesis building and falsification of technical claims. 5. Evidence synthesis into structured reports."
+description: "Invoke this agent for methodical research."
 tool_categories: ["web", "system", "harness"]
 color: "dim #5C8BCC"
 sessions: []
