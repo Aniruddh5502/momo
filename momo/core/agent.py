@@ -253,6 +253,7 @@ class Agent:
         assert isinstance(last, AIMessage)
         results: list[ToolMessage] = []
         schema_errors = 0
+        formatted = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
         for call in last.tool_calls:
             name, call_id = call["name"], call.get("id") or ""
             tool = self._tool_map.get(name)
@@ -263,20 +264,19 @@ class Agent:
                     call_id, name))
                 continue
             try:
-                # adding time stamp to tool calls
-                time_stamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-
-                out = tool.invoke(call) + f"\nTIME_STAMP: {time_stamp}"
-
+                out = tool.invoke(call)
                 if not isinstance(out, ToolMessage):
                     out = ToolMessage(content=str(out), tool_call_id=call_id, name=name)
                 if not out.name:
                     out.name = name
+            
+                out.content += f"\nTIME_STAMP: {formatted}"
                 results.append(out)
+            
             except ValidationError as exc:
                 schema_errors += 1
                 results.append(self._error_message(
-                    f"Invalid arguments for tool '{name}': {exc}. Fix the arguments and call it again.",
+                    f"Invalid arguments for tool '{name}': {exc}. Fix the arguments and call it again. \nTIME_STAMP: {formatted}",
                     call_id, name))
             except Exception as exc:  # tool crashed: report it to the model, keep the loop alive
                 results.append(self._error_message(

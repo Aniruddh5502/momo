@@ -40,7 +40,6 @@ PROFILE_PATH = r"C:\Users\Administrator\Documents\PowerShell\Microsoft.PowerShel
 PS_PREAMBLE = (
     "try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}\n"
     "$ProgressPreference = 'SilentlyContinue'\n"
-    f"if (Test-Path '{PROFILE_PATH}') {{ . '{PROFILE_PATH}' }}\n"
 )
 
 # Windows caps a process command line at 32,767 characters. -EncodedCommand is base64 of
@@ -80,7 +79,7 @@ def _run(command: str, cwd, timeout: int) -> subprocess.CompletedProcess:
             raise ValueError(
                 f"command is too long ({len(command)} characters); split it into smaller commands"
             )
-        argv = [_ps_executable(),"-NonInteractive", "-EncodedCommand", encoded]
+        argv = [_ps_executable(),"-NoProfile","-NonInteractive", "-EncodedCommand", encoded]
         return subprocess.run(
             argv,
             cwd=cwd,
