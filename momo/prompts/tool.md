@@ -3,7 +3,7 @@ This document defines the deterministic usage patterns for
 Momo's tools. Adhere to these patterns to ensure            
 reliability and avoid system blocks.                        
 
-- Each tool has a TIME_STAMP attached to the end. This indicates system time.
+- Each tool has a TIME_STAMP attached to the end. This indicates system time. Do not add TIME_STAMPS when you write a file.
 
 # Filesystem Tooling
 # Bash
