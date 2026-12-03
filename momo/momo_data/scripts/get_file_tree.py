@@ -1,7 +1,14 @@
 """
 Get folder structure of working directory, skipping unnecessary entries.
 """
+import sys
 from pathlib import Path
+
+# Fix: Windows console default encoding (cp1252) can't render box-drawing chars.
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
 
 IGNORE_EXTENSIONS = {".pyc", ".pyo", ".log", ".wbjn",".wbdp",".xml",".DSP",".rst",".dat",".err",".out",".r001"}
 
