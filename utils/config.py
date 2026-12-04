@@ -33,6 +33,23 @@ class ConfigManager():
     def manage_config(self):
         try:
             while True:
+                agents_params = self.config
+                agents = list(agents_params.keys())
+                
+                console.print(" # Agents")
+                for i, agent in enumerate(agents, start=1):
+                    console.print(f"    {i:<4} {agent:<10}")
+                user_input = input("    Enter which one to edit. 0 to exit: ")
+                if not user_input.isdigit():
+                    continue
+                idx = int(user_input)
+                if idx==0:
+                    return
+                if idx>0:
+                    self.agent_type = agents[idx-1]
+                    break
+            
+            while True:
                 params = self.config[self.agent_type]
                 print("\n\n")
                 console.print(Markdown(f"## Config\n"))
@@ -41,9 +58,9 @@ class ConfigManager():
                 keys = list(params.keys())
                 for i, key in enumerate(keys, start=1):
                     val = str(params[key])
-                    console.print(f"  {i:<3} {key[:15]:<25}   {val[:30]:<30}")
+                    console.print(f"    {i:<3} {key[:15]:<25}   {val[:30]:<30}")
 
-                raw = input("Enter index to edit or 0 to exit: ").strip()
+                raw = input("   Enter index to edit or 0 to exit: ").strip()
                 if not raw.isdigit():
                     continue
                 idx = int(raw)

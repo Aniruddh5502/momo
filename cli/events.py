@@ -10,7 +10,7 @@ All tools except agent tool generates
 from typing import Literal, Any
 from dataclasses import dataclass
 
-class EventType(str, Enum):
+class EventType(str, Any):
     USER_MESSAGE = "user_message"
     ASSISTANT_TEXT = "assistant_text"      # emitted once per completed model message
     ASSISTANT_THINK = "assistant_think"    # optional reasoning content

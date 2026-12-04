@@ -17,58 +17,6 @@ load_dotenv()
 config_file = Path(__file__).parents[1]/"config.json"
 config = json.loads(config_file.read_text())
 
-"""
-Message format for Unsloth
-
-AIMessage(
-    content="Hi there! 😊 Glad to hear from you. What's 
-on your mind today — a project you're working on, a 
-question you have, or just some chatting?",
-    additional_kwargs={'refusal': None},
-    response_metadata={
-        'token_usage': {
-            'completion_tokens': 90,
-            'prompt_tokens': 27,
-            'total_tokens': 117,
-            'completion_tokens_details': {
-                'accepted_prediction_tokens': 0,
-                'audio_tokens': 0,
-                'reasoning_tokens': 44,
-                'rejected_prediction_tokens': 0
-            },
-            'prompt_tokens_details': {
-                'audio_tokens': 0,
-                'cache_write_tokens': None,
-                'cached_tokens': 22
-            }
-        },
-        'model_provider': 'openai',
-        'model_name': 
-'kaitchup/Inkling-2-Mini-dondon-GGUF',
-        'system_fingerprint': None,
-        'id': 'chatcmpl-f38477158945',
-        'finish_reason': 'stop',
-        'logprobs': None
-    },
-    id='lc_run--01a24149-4cd4-7d52-a6b2-227315d1e14f-0',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    usage_metadata={
-        'input_tokens': 27,
-        'output_tokens': 90,
-        'total_tokens': 117,
-        'input_token_details': {
-            'audio': 0,
-            'cache_read': 22
-        },
-        'output_token_details': {
-            'audio': 0,
-            'reasoning': 44
-        }
-    }
-)
-
-"""
 
 # This UnslothChatOpenAI class is to parse the reasoning contents from 
 # stream in Unsloth models case.
@@ -236,123 +184,41 @@ if __name__ == "__main__":
     
     human_message = "Hi there!!"
     
-    in_reasoning = False
-    for chunk in model.stream([SystemMessage(content="You are a helpfull Assistant")] + [HumanMessage(content=human_message)]):
-        reasoning = chunk.additional_kwargs.get("reasoning_content")
-        if reasoning:
-            console.print(reasoning, end="", style="dim")
-            in_reasoning = True
+    messages : list[BaseMessage] = []
+    
+    try:
+        while True:
+            print("")
+            user_input = input(" ❱ ")
+            
+            # empty message check
+            if user_input == "":
+                continue
+            messages.append(HumanMessage(content=user_input))
+            reasoning_content = ""
+            response_content = ""
+            in_reasoning = False
+            for chunk in model.stream([SystemMessage(content="You are a helpfull Assistant")] + messages):
+                reasoning = chunk.additional_kwargs.get("reasoning_content")
+                if reasoning:
+                    reasoning_content += reasoning
+                    console.print(reasoning, end="", style="dim")
+                    in_reasoning = True
 
-        if chunk.content:
-            if in_reasoning:
-                console.print()          # ← newline the moment the answer starts
-                in_reasoning = False
-            console.print(chunk.content, end="", style="bold green")
-
-    console.print()                      # trailing newline for the shell prompt
-
-"""        
-(.env) ┌╴ ~/Desktop/code/agent
-└╴ ❱  python model/model.py
-User    :   Hi there!!
-Agent   :   Hi there! 😊 Great to hear from you. What are you working on today — want help with something, or just looking to chat?
-
-
-Printing the total response as a reference: 
-
-AIMessage(
-    content='Hi there! 😊 Great to hear from you. What are you working on today — want help with something, or just looking to chat?',
-    additional_kwargs={'refusal': None},
-    response_metadata={
-        'token_usage': {
-            'completion_tokens': 82,
-            'prompt_tokens': 27,
-            'total_tokens': 109,
-            'completion_tokens_details': {
-                'accepted_prediction_tokens': 0,
-                'audio_tokens': 0,
-                'reasoning_tokens': 46,
-                'rejected_prediction_tokens': 0
-            },
-            'prompt_tokens_details': {'audio_tokens': 0, 'cache_write_tokens': None, 'cached_tokens': 23}
-        },
-        'model_provider': 'openai',
-        'model_name': 'kaitchup/Inkling-2-Mini-dondon-GGUF',
-        'system_fingerprint': None,
-        'id': 'chatcmpl-1be726be0ddc',
-        'finish_reason': 'stop',
-        'logprobs': None
-    },
-    id='lc_run--01a2416e-0f86-7ff1-9438-2f16473adf4c-0',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    usage_metadata={
-        'input_tokens': 27,
-        'output_tokens': 82,
-        'total_tokens': 109,
-        'input_token_details': {'audio': 0, 'cache_read': 23},
-        'output_token_details': {'audio': 0, 'reasoning': 46}
-    }
-)
-
-
-Streaming Case
-
-AIMessageChunk(
-    content='',
-    additional_kwargs={'reasoning_content': ' friendly'},
-    response_metadata={'model_provider': 'openai'},
-    id='lc_run--01a2416e-5699-7921-9d05-fb6e1f354545',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    tool_call_chunks=[]
-)
-AIMessageChunk(
-    content='',
-    additional_kwargs={'reasoning_content': ' and'},
-    response_metadata={'model_provider': 'openai'},
-    id='lc_run--01a2416e-5699-7921-9d05-fb6e1f354545',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    tool_call_chunks=[]
-)
-AIMessageChunk(
-    content='',
-    additional_kwargs={'reasoning_content': ' light'},
-    response_metadata={'model_provider': 'openai'},
-    id='lc_run--01a2416e-5699-7921-9d05-fb6e1f354545',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    tool_call_chunks=[]
-)
-AIMessageChunk(
-    content='',
-    additional_kwargs={'reasoning_content': '.'},
-    response_metadata={'model_provider': 'openai'},
-    id='lc_run--01a2416e-5699-7921-9d05-fb6e1f354545',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    tool_call_chunks=[]
-)
-AIMessageChunk(
-    content='Hi',
-    additional_kwargs={},
-    response_metadata={'model_provider': 'openai'},
-    id='lc_run--01a2416e-5699-7921-9d05-fb6e1f354545',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    tool_call_chunks=[]
-)
-AIMessageChunk(
-    content=' there',
-    additional_kwargs={},
-    response_metadata={'model_provider': 'openai'},
-    id='lc_run--01a2416e-5699-7921-9d05-fb6e1f354545',
-    tool_calls=[],
-    invalid_tool_calls=[],
-    tool_call_chunks=[]
-)
-
-(.env) ┌╴ ~/Desktop/code/agent
-└╴ ❱  
-"""
+                if chunk.content:
+                    if in_reasoning:
+                        console.print()          # ← newline the moment the answer starts
+                        in_reasoning = False
+                        console.print("[bold white]⏺[/]  ",end="")
+                    console.print(chunk.content, end="", style="white")
+                    response_content += chunk.content
+            ai_message = "<think>"+reasoning_content +"</think>" + response_content 
+            
+            # appending ai message
+            messages.append(AIMessage(content=ai_message))
+            
+            console.print()                      # trailing newline for the shell prompt
+    except KeyboardInterrupt:
+        print("")
+        console.print("[dim]Exiting[/]")
+        pass
