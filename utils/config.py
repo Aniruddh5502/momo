@@ -18,7 +18,10 @@ class ConfigManager():
         self.config_file = config_file
         self.config      =  json.loads(self.config_file.read_text())
         self.agent_type = agent_type
-        
+
+    def get_config(self):
+        return self.config
+    
     def change(self, key:any, value:any):
         self.config[key] = value
     

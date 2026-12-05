@@ -31,8 +31,23 @@ tools: <list-of-tools>
 # Flow
 so cli -> build main agent -> harness -> needs 1 client as main agent model. -> model factory builds the model form agent.md and passes the rest info to harness to configure.
 
+# Notes
+- test/demo.py has 4 tests of Agent Graph. Run 
+
+```bash
+python -m test.demo
+```
+
+- to change config file contents just run 
+
+```bash
+python -m utils.config
+```
+
 # Todo
 - [x] Model class with agent config
 - [x] Config class done. Now updatable within the harness using slash commands(cli entrypoint slash command needs to call ConfigManager().config_manager())
-- [o] Agent Class that can take a agent.md and config and make a new agent harness with the model instantiating at once.
+- [x] Agent Class that can take a agent.md and config and make a new agent harness with the model instantiating at once.
 - [ ] Make the entry point to wire everything togather.
+- [ ] Session store and management implementation.
+- [ ] cli entry point design.

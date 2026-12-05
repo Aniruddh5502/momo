@@ -1,31 +1,31 @@
 {
-    "main": {
-        "provider": "unsloth",
-        "model": "AtomicChat/MiniCPM5-15B-A2.5B:Q4_K_M",
-        "num_ctx": 25000,
-        "reasoning": true,
-        "reasoning_effort": "medium",
-        "preserve_thinking": true
-    },
-    "researcher": {
-        "provider": "unsloth",
-        "model": "kaitchup/Inkling-2-Mini-dondon-GGUF:Q2_K_S",
-        "num_ctx": 60000,
-        "reasoning": true,
-        "reasoning_effort": "medium",
-        "preserve_thinking": true
-    },
-    "data_analyst": {
-        "provider": "unsloth",
-        "model": "kaitchup/Inkling-2-Mini-dondon-GGUF:Q2_K_S",
-        "num_ctx": 60000,
-        "reasoning": true,
-        "reasoning_effort": "medium",
-        "preserve_thinking": true
-    },
-    "harness": {
-        "cachec_hash_check_show": false,
-        "token_count_show": false,
-        "show_sime_taken_to_respond": false
-    }
+  "main": {
+    "provider": "unsloth",
+    "model": "AtomicChat/MiniCPM5-15B-A2.5B:Q4_K_M",
+    "num_ctx": 25000,
+    "reasoning": true,
+    "reasoning_effort": "max",
+    "preserve_thinking": true
+  },
+  "researcher": {
+    "provider": "unsloth",
+    "model": "kaitchup/Inkling-2-Mini-dondon-GGUF:Q2_K_S",
+    "num_ctx": 60000,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "preserve_thinking": true
+  },
+  "data_analyst": {
+    "provider": "unsloth",
+    "model": "kaitchup/Inkling-2-Mini-dondon-GGUF:Q2_K_S",
+    "num_ctx": 60000,
+    "reasoning": true,
+    "reasoning_effort": "medium",
+    "preserve_thinking": true
+  },
+  "harness": {
+    "cachec_hash_check_show": false,
+    "token_count_show": false,
+    "show_sime_taken_to_respond": false
+  }
 }

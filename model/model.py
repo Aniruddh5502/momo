@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Optional, Union
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI, OpenAI
 from langchain_ollama import ChatOllama
+from langchain_core.messages import AIMessage
 
 if TYPE_CHECKING:
     from langchain_core.runnables import Runnable
@@ -73,7 +74,7 @@ class ModelFactory():
         """
         # This is a override control from / commands
         if reasoning:
-            config[agent_name][reasoning] = True
+            config[agent_name]["reasoning"] = True
         
         base_url_list = {
             "unsloth":"http://localhost:8888/v1",
@@ -126,7 +127,6 @@ class ModelFactory():
                 temperature         =   1,
                 disable_streaming   =   False,
                 stream_usage        =   True,
-                reasoning_effort    =   self.reasoning_effort,
                 preserve_thinking   =   self.preserve_thinking,
                 max_retries         =   3,
                 extra_body          =   {
@@ -134,9 +134,11 @@ class ModelFactory():
                     # servers read them there. The top-level copies are kept for servers
                     # that read them directly.
                     "chat_template_kwargs":{
+                        "reasoning_effort"  :   self.reasoning_effort,
                         "enable_thinking"   :   self.reasoning,
                         "preserve_thinking" :   self.preserve_thinking,
                     },
+                    "reasoning_effort"  :   self.reasoning_effort,
                     "enable_thinking"   :   self.reasoning,
                     "preserve_thinking" :   self.preserve_thinking,
                 }   

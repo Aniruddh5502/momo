@@ -1,16 +1,16 @@
-"""
-This class should handle events with message types
-from
-- HumanMessage
-- AIMessage (text + tool calls)
-- ToolMessage(tool results)
+"""Events are the unit of both persistence and rendering.
 
-All tools except agent tool generates 
+Every event carries everything the renderer needs, so replaying a stored
+session never has to re-derive anything.
 """
-from typing import Literal, Any
+from __future__ import annotations
+
 from dataclasses import dataclass
+from enum import Enum
+from typing import Any
 
-class EventType(str, Any):
+
+class EventType(str, Enum):
     USER_MESSAGE = "user_message"
     ASSISTANT_TEXT = "assistant_text"      # emitted once per completed model message
     ASSISTANT_THINK = "assistant_think"    # optional reasoning content
@@ -21,6 +21,7 @@ class EventType(str, Any):
     ERROR = "error"                        # message, recoverable
     TURN_END = "turn_end"
     
+
 @dataclass
 class Event:
     type: EventType
@@ -28,5 +29,4 @@ class Event:
     session_id: str = ""
     seq: int = 0          # assigned by the store
     ts: float = 0.0       # assigned by the store
-    agent:str = ""        # To understand which agent it is
-
+    agent:str = ""                         # To understand which agent it is
