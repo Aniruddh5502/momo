@@ -55,22 +55,82 @@ python -m utils.config
 
 ```text
 
-project/
-├── app.py
-├── config.json
-├── cli/
-│   ├── __init__.py
+(.env) ┌╴ ~/Desktop/code/agent
+└╴ ❱  python .momo/scripts/get_file_tree.py
+├── .sessions
+│   ├── 34dc633cae81.json
+│   ├── 34dc633cae81.meta.json
+│   ├── 3c47a13bc5dd.json
+│   ├── 3c47a13bc5dd.meta.json
+│   ├── 488075ab67b6.json
+│   ├── 488075ab67b6.meta.json
+│   ├── 54e3bf648ad0.json
+│   ├── 54e3bf648ad0.meta.json
+│   ├── 57734307863d.json
+│   ├── 57734307863d.meta.json
+│   ├── 5a8632c46d68.json
+│   ├── 5a8632c46d68.meta.json
+│   ├── 7d00bcd56a10.json
+│   ├── 7d00bcd56a10.meta.json
+│   ├── a429b595ccf2.json
+│   ├── a429b595ccf2.meta.json
+│   ├── b515d2126b45.json
+│   ├── b515d2126b45.meta.json
+│   ├── bf3a03b9c3f7.json
+│   ├── bf3a03b9c3f7.meta.json
+│   ├── c2f4c00c9ead.json
+│   ├── c2f4c00c9ead.meta.json
+│   ├── caacd9630cc6.json
+│   ├── caacd9630cc6.meta.json
+│   ├── db2df4ef41d9.json
+│   ├── db2df4ef41d9.meta.json
+│   ├── e60536c79379.json
+│   ├── e60536c79379.meta.json
+│   ├── ea1626092af1.json
+│   └── ea1626092af1.meta.json
+├── cli
+│   ├── animation.py
+│   ├── commands.py
 │   ├── events.py
-│   └── renderer.py
-├── harness/
+│   ├── renderer.py
+│   └── start_page.py
+├── harness
+│   ├── agents
+│   │   └── main.md
+│   ├── momo
+│   │   ├── skills
+│   │   ├── system
+│   │   └── momo.md
+│   ├── agent.py
+│   ├── compactor.py
+│   ├── harness.py
+│   └── metadata.py
+├── model
+│   └── model.py
+├── momobot.egg-info
+│   ├── dependency_links.txt
+│   ├── entry_points.txt
+│   ├── PKG-INFO
+│   ├── requires.txt
+│   ├── SOURCES.txt
+│   └── top_level.txt
+├── store
+│   └── session.py
+├── test
 │   ├── __init__.py
 │   ├── agent.py
-│   └── metadata.py
-├── model/
+│   └── demo.py
+├── tools
+│   ├── context.py
+│   └── tools.py
+├── utils
 │   ├── __init__.py
-│   └── model.py
-└── utils/
-    ├── __init__.py
-    └── config.py
-
+│   └── config.py
+├── .env
+├── .gitignore
+├── app.py
+├── config.json
+├── pyproject.toml
+├── README.md
+└── requirements.txt
 ```

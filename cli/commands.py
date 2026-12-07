@@ -72,7 +72,7 @@ def _exit(session, args, ctx):
 
 def _clear(session, args, ctx):
     session.messages = []
-    ctx.renderer.info("History cleared.")
+    ctx.renderer.info("[dim]History cleared. No left messages in this session[/]")
 
 
 def _btw(session, args, ctx):
@@ -102,12 +102,12 @@ def _status(session, args, ctx):
     agent = ctx.harness.agent
     cfg = agent.config_manager.config.get(agent.agent, {})
     ctx.renderer.info("")
-    ctx.renderer.info(f"  agent      {agent.agent}")
-    ctx.renderer.info(f"  provider   {cfg.get('provider', '?')}")
-    ctx.renderer.info(f"  model      {cfg.get('model', '?')}")
-    ctx.renderer.info(f"  num_ctx    {cfg.get('num_ctx', '?')}")
-    ctx.renderer.info(f"  reasoning  {cfg.get('reasoning', '?')}")
-    ctx.renderer.info(f"  messages   {len(session.messages)}")
+    ctx.renderer.info(f"  [dim]Agent      [/][dim #f17746]{agent.agent}[/]")
+    ctx.renderer.info(f"  [dim]Provider   [/][dim #f17746]{cfg.get('provider', '?')}[/]")
+    ctx.renderer.info(f"  [dim]Model      [/][dim #f17746]{cfg.get('model', '?')}[/]")
+    ctx.renderer.info(f"  [dim]NUM_CTX    [/][dim #f17746]{cfg.get('num_ctx', '?')}[/]")
+    ctx.renderer.info(f"  [dim]Reasoning  [/][dim #f17746]{cfg.get('reasoning', '?')}[/]")
+    ctx.renderer.info(f"  [dim]Messages   [/][dim #f17746]{len(session.messages)}[/]")
     ctx.renderer.info("")
 
 
@@ -129,7 +129,7 @@ def _sessions(session, args, ctx):
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(s.updated_at))
         title = (s.title or "(untitled)")[:40]
         ctx.renderer.info(
-            f" {marker} {s.id:<14} {when:<17} {s.message_count:>3} msg  {title}"
+            f"[dim] {marker} {s.id:<14} {when:<17} {s.message_count:>3} msg[/][dim #f17746]  {title}[/]"
         )
     ctx.renderer.info("")
 
@@ -152,6 +152,8 @@ def _resume(session, args, ctx):
 
 
 def _new(session, args, ctx):
+    from cli.start_page import draw_startpage
+    draw_startpage(session=session)
     ctx.harness.new_session(args or None)
 
 
@@ -170,13 +172,13 @@ def _save(session, args, ctx):
 
 def _session(session, args, ctx):
     ctx.renderer.info("")
-    ctx.renderer.info(f"  id         {session.id}")
-    ctx.renderer.info(f"  agent      {session.agent_type}")
-    ctx.renderer.info(f"  project    {session.project_root}")
-    ctx.renderer.info(f"  title      {session.title or '(none)'}")
-    ctx.renderer.info(f"  messages   {len(session.messages)}")
-    ctx.renderer.info(f"  created    {time.strftime('%Y-%m-%d %H:%M', time.localtime(session.created_at))}")
-    ctx.renderer.info(f"  updated    {time.strftime('%Y-%m-%d %H:%M', time.localtime(session.updated_at))}")
+    ctx.renderer.info(f"[dim]  Session ID        [/][dim #f17746]{session.id}[/]")
+    ctx.renderer.info(f"[dim]  Agent Type        [/][dim #f17746]{session.agent_type}[/]")
+    ctx.renderer.info(f"[dim]  Working DIR       [/][dim #f17746]{session.project_root}[/]")
+    ctx.renderer.info(f"[dim]  Session Title     [/][dim #f17746]{session.title or '(none)'}[/]")
+    ctx.renderer.info(f"[dim]  Messages Number   [/][dim #f17746]{len(session.messages)}[/]")
+    ctx.renderer.info(f"[dim]  Created           [/][dim #f17746]{time.strftime('%Y-%m-%d %H:%M', time.localtime(session.created_at))}[/]")
+    ctx.renderer.info(f"[dim]  Updated           [/][dim #f17746]{time.strftime('%Y-%m-%d %H:%M', time.localtime(session.updated_at))}[/]")
     ctx.renderer.info("")
 
 def _config(session, args, ctx):

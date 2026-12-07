@@ -2,7 +2,7 @@
   "main": {
     "provider": "unsloth",
     "model": "unsloth/Inkling-2-Mini-GGUF:UD-Q2_K_XL",
-    "num_ctx": 25000,
+    "num_ctx": 28000,
     "reasoning": true,
     "reasoning_effort": "minimal",
     "preserve_thinking": false

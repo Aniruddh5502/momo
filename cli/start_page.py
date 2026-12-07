@@ -4,28 +4,31 @@ def draw_startpage(session:Session):
     import os, shutil
     from rich.console import Console
     from rich.panel import Panel
-    from dotenv import load_dotenv
+    from utils.config import ConfigManager
     
-    load_dotenv()
-
+    config_mngr = ConfigManager()
+    config = config_mngr.get_config()
+    main_agent_spec = config.get("main")
     console = Console()
     width, height = shutil.get_terminal_size()
 
-    book_cloth = "#d37a58"
+    book_cloth = "dim #d37a58"
 
-    model = os.environ.get("MODEL_NAME")
-    num_ctx = int(os.environ.get("NUM_CTX"))
-    provider = os.environ.get("PROVIDER")
-    reasoning = os.environ.get("REASONING")
-    effort = os.environ.get("REASONING_EFFORT")
+    model               = str(main_agent_spec.get("model"))
+    num_ctx             = int(main_agent_spec.get("num_ctx"))
+    provider            = str(main_agent_spec.get("provider"))
+    reasoning           = bool(main_agent_spec.get("reasoning"))
+    effort              = str(main_agent_spec.get("reasoning_effort"))
+    preserve_thinking   = bool(main_agent_spec.get("preserve_thinking"))
     
     console.print(Panel(f"""
-Model           :   [{book_cloth}]{model[:(width-40)]}[/]
-Reasoning       :   [{book_cloth}]{reasoning}[/]
-Effort          :   [{book_cloth}]{effort}[/]
-Conext Length   :   [{book_cloth}]{num_ctx:,} Tokens[/]
-Provider        :   [{book_cloth}]{provider}[/]
-Session         :   [{book_cloth}]{session.id[:8]}[/]
+Model              [{book_cloth}]{model[:(width-40)]}...[/]
+Reasoning          [{book_cloth}]{reasoning}[/]
+Prerve Reasoning   [{book_cloth}]{preserve_thinking}[/]
+Effort             [{book_cloth}]{effort}[/]
+Conext Length      [{book_cloth}]{num_ctx:,} Tokens[/]
+Provider           [{book_cloth}]{provider}[/]
+Session            [{book_cloth}]{session.id[:(width-40)]}...[/]
 
 [dim]/help for slash commands[/]
 """, 

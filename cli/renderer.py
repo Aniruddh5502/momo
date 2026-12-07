@@ -51,9 +51,9 @@ class Renderer:
         for event in events:
             self.render(event, live=False)
 
-    def info(self, text: str, style: str = "dim") -> None:
+    def info(self, text: str) -> None:
         """Non-persisted notices (slash-command output, hints)."""
-        self.console.print(Text(text, style=style))
+        self.console.print(text)
 
     # ------------------------------------------------------------------ handlers
     def _on_user_message(self, e: Event, live: bool) -> None:
