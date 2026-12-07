@@ -1,11 +1,12 @@
 import time
-from typing import Annotated, Sequence, TypedDict, Iterator
+from typing import Annotated, Sequence, TypedDict, Iterator, Callable
 from dotenv import load_dotenv
 from langchain_core.messages import (
     BaseMessage, HumanMessage, AIMessage, AIMessageChunk, SystemMessage, ToolMessage
 )
 from langchain_core.tools import tool, BaseTool
-from langgraph.graph.message import add_messages, RemoveMessage
+from langgraph.graph.message import add_messages, RemoveMessage, REMOVE_ALL_MESSAGES
+
 from langgraph.graph import StateGraph, START, END
 from langgraph.prebuilt import ToolNode
 from pydantic import ValidationError
@@ -14,6 +15,7 @@ from utils.config import ConfigManager
 from model.model import ModelFactory
 from cli.events import Event, EventType
 from harness.metadata import AIMessageProcessor
+from harness.compactor import Compactor
 
 load_dotenv()
 
@@ -29,8 +31,9 @@ class AgentState(TypedDict):
     malformed: int                 # consecutive malformed tool-call rounds
     retry: bool                    # reasoning asked for an immediate retry
     stop_reason: str | None
-    compaction: dict | None        # set only by a COMPACT node that compacted
-
+    summary:str
+    compaction_info: dict|None
+    compaction_error: str|None
 
 @tool
 def add(a: float, b: float):
@@ -53,24 +56,39 @@ class Agent:
         agent_type: str = "main",
         config_manager: ConfigManager = config_manager,
         model_factory: ModelFactory = model_factory,
+        system_prompt: str = "",
         tools: list[BaseTool] = tools,
+        on_progress: "Callable[[int], None] | None" = None,
     ):
         self.agent = agent_type
         self.config_manager = config_manager
         self.tools = tools
 
+        self.on_progress = on_progress
         self.tools = tools
         self._tool_map: dict[str, BaseTool] = {t.name: t for t in tools}
         
-        self.max_iteration          = 20
+        self.max_iteration          = 200
         self.steps_per_iteration    = 3
         self.recursion_slack        = 20
          
-        self.config                 = config_manager.get_config()
+        self.config                 = self.config_manager.get_config()
         self.model_factory          = model_factory
         self.model                  = model_factory.build(tools=self.tools)
+        self.system_prompt          = system_prompt
         self.ai_message_processor   = AIMessageProcessor(agent=self.agent)
 
+        # compaction setup
+        self.agent_cfg = self.config.get(self.agent) or {}
+        self.num_ctx = int(self.agent_cfg.get("num_ctx") or 8192)
+        self.compaction_threshold = 0.75
+        self.keep_recent = 4
+        
+        self.compactor = Compactor(
+            summarizer=self.model_factory.build(tools=None),
+            keep_recent=self.keep_recent
+        )
+        
         # token tracking
         self.input_tokens           = 0
         self.output_tokens          = 0
@@ -83,54 +101,123 @@ class Agent:
         """Compile the graph."""
 
         def compaction(state: AgentState)->AgentState:
-            """Track context size and compact if needed."""
-
-            if self.total_tokens > self.config.get(self.agent).get("num_ctx")-5000:
-                print("Which means we do compaction")
-                summary = ""
-                return {"summary":summary}
-
+            """Compact when the last model call reported a prompt size past the threshold."""
+            messages = list(state["messages"])
+            if not messages:
+                return {}
+            
+            # self.input_tokens comes from the latest reasoning call
+            # 0 means no call has run yet (fresh session / right after manual compact)
+            if self.input_tokens <=0:
+                return {}
+            
+            if self.input_tokens < (self.num_ctx * self.compaction_threshold):
+                return {}
+            
+            result = self.compactor.compact(messages)
+            if not result.compacted:
+                if result.error:
+                    return {"compaction_error":result.error}
+                return {}
+            
+            # force a fresh count on the next reasoning call
+            self.input_tokens = 0
+            return {
+                "messages":[RemoveMessage(id=REMOVE_ALL_MESSAGES)] + result.messages,
+                "summary":result.summary,
+                "compaction_info":{
+                    "tokens_before":result.tokens_before,
+                    "tokens_after":result.tokens_after,
+                    "dropped":len(result.dropped_ids),
+                },
+            }
+            
         def reasoning(state: AgentState) -> AgentState:
             """Model call: stream chunks, merge them, return one AIMessage."""
-            system_prompt = SystemMessage(content="You are Momo, a helpful AI agent")
+            # ---- hard caps: stop before doing any work ----------------------------
+            if state["iterations"] >= self.max_iteration:
+                return {"stop_reason": "max_iterations"}
+            if state["malformed"] >= MAX_MALFORMED:
+                return {"stop_reason": "malformed_tool_calls"}
+
+            if self.system_prompt != "":
+                system_prompt = SystemMessage(content=self.system_prompt)
+            else:
+                system_prompt = SystemMessage(content="You are Momo, a helpful AI agent")
 
             merged: AIMessageChunk | None = None
             stream = 0
-            final_meta:dict = {}
-            
+            final_meta: dict = {}
+
             for chunk in self.model.stream([system_prompt] + list(state["messages"])):
                 merged = chunk if merged is None else merged + chunk
-                
-                if chunk.additional_kwargs.get("reasoning_content"):
-                    stream += 1
-                
-                if chunk.content:
-                    stream += 1
 
-                # if metadata hasn't arrived then continue
+                if chunk.content or chunk.additional_kwargs.get("reasoning_content"):
+                    stream += 1
+                    if self.on_progress:
+                        self.on_progress(1) # updating the counter
+
+                # metadata can arrive on any chunk (usually the last); keep the newest
                 meta = self.ai_message_processor.process_chunk(agent=self.agent, chunk=chunk)
                 if meta is None:
                     continue
-                self.input_tokens   = meta["input_tokens"]
-                self.output_tokens  = meta["output_tokens"]
-                self.cache_tokens   = meta["cache_read"]
-                self.total_tokens   = meta["total_tokens"]
-                
-            if merged is None:
-                return {"messages": [AIMessage(content="")]}
+                self.input_tokens  = meta["input_tokens"]
+                self.output_tokens = meta["output_tokens"]
+                self.cache_tokens  = meta["cache_read"]
+                self.total_tokens  = meta["total_tokens"]
 
+                # snapping the count to the actual token count
+                if self.on_progress and self.output_tokens:
+                    # adding the difference
+                    self.on_progress(self.output_tokens - stream)
+                
+            # ---- empty stream: return a placeholder and count the iteration ------
+            if merged is None:
+                return {
+                    "messages": [AIMessage(content="")],
+                    "iterations": state["iterations"] + 1,
+                    "retry": False,
+                }
 
             final = AIMessage(
                 content=merged.content,
-                additional_kwargs=merged.additional_kwargs,  # reasoning_content etc.
+                additional_kwargs=merged.additional_kwargs,
                 response_metadata=merged.response_metadata,
-                tool_calls=merged.tool_calls,                # <-- critical for ToolNode
+                tool_calls=merged.tool_calls,
                 invalid_tool_calls=merged.invalid_tool_calls,
                 usage_metadata=merged.usage_metadata,
                 id=merged.id,
             )
-            return {"messages": [final]}
 
+            update: dict = {
+                "messages": [final],
+                "iterations": state["iterations"] + 1,
+                "retry": False,
+            }
+
+            # ---- invalid tool calls: LangChain could not parse the args ----------
+            # Same condition as the old code: the model *wanted* to call a tool, but
+            # `tool_calls` is empty and `invalid_tool_calls` is not — so the JSON was
+            # malformed. Add a hint so the next turn sees it and retries.
+            invalid = final.invalid_tool_calls
+            if not final.tool_calls and invalid:
+                details = "; ".join(
+                    f"{c.get('name', '?')}: {c.get('error', 'invalid arguments')}"
+                    for c in invalid
+                )
+                hint = HumanMessage(
+                    content=(
+                        f"Your previous tool call could not be parsed ({details}). "
+                        f"Call the tool again with valid JSON arguments that match its schema."
+                    ),
+                    additional_kwargs={"momo_hint": True},
+                )
+                update["messages"] = [final, hint]
+                update["malformed"] = state["malformed"] + 1
+                update["retry"]     = True
+
+            return update
+        
         def tool_node(state: AgentState) -> AgentState:
             last_message = state["messages"][-1]
             assert isinstance(last_message, AIMessage)
@@ -190,10 +277,14 @@ class Agent:
             return {"messages": results}
 
         def should_continue(state: AgentState) -> str:
-            last_message = state["messages"][-1]
-            if not getattr(last_message, "tool_calls", None):
+            # any stop_reason at all means the turn is over
+            if state.get("stop_reason"):
                 return "end"
-            return "continue"
+            # retry: reasoning added a hint and wants another model call
+            if state.get("retry"):
+                return "retry"
+            last = state["messages"][-1]
+            return "continue" if getattr(last, "tool_calls", None) else "end"
 
         graph = StateGraph(AgentState)
         graph.add_node("compaction", compaction)
@@ -208,116 +299,166 @@ class Agent:
             {
                 "end": END,
                 "continue": "tool_node",
+                "retry":    "reasoning",
             },
         )
         graph.add_edge("tool_node", "reasoning")
 
         self.graph = graph.compile()
 
-    def run(self, messages: list[BaseMessage], user_input: str) -> Iterator[Event]:
-        """Append the user message, stream the graph, yield Events per token."""
+    def run(self, messages, user_input):
         if self.graph is None:
             self.compile_graph()
 
         self.messages = list(messages) + [HumanMessage(content=user_input)]
-        
-        # yielding user message
-        yield Event(type=EventType.USER_MESSAGE, payload={"text":user_input})
+        yield Event(type=EventType.USER_MESSAGE,
+                    payload={"text": user_input}, agent=self.agent, node="user")
 
-        state:AgentState ={
-            "messages":self.messages,
-            "iterations":0,
-            "malformed":0,
-            "retry":False,
-            "stop_reason":None,
-            "compaction":None,
+        state: AgentState = {
+            "messages": self.messages,
+            "iterations": 0,
+            "malformed": 0,
+            "retry": False,
+            "stop_reason": None,
+            "summary":"",
+            "compaction_info":None,
+            "compaction_error":None,
         }
-        
-        config = {"recursion_limit": self.steps_per_iteration * self.max_iteration + self.recursion_slack}
-        for chunk in self.graph.stream(state, config=config ,stream_mode="updates"):
-            
-            # here we create all the events from the AgentGraph
+
+        config = {"recursion_limit":
+                self.steps_per_iteration * self.max_iteration + self.recursion_slack}
+
+        for chunk in self.graph.stream(state, config=config, stream_mode="updates"):
             for node, update in chunk.items():
                 if not update:
                     continue
-                if "messages" in update:
-                    self.messages = update["messages"]
-                for event in self.events_for(self.agent, node, update):
-                    yield event
-        
-        # yielding Turn End Event
+                if update.get("messages"):
+                    self.messages = add_messages(self.messages, update["messages"])
+                yield from self.events_for(self.agent, node, update)
+
+        # USAGE is already emitted per reasoning step in events_for; only close the turn here.
         yield Event(type=EventType.TURN_END,
-                    agent=self.agent,
-                    payload={},
-                    session_id="stud")
+                    payload={}, agent=self.agent, node="turn",
+                    session_id="stud", ts=time.time())
     
-    def events_for(self,agent:str, node:str, update:dict)->Iterator[Event]:
-        
-        if node=="compact":
+    def events_for(self, agent: str, node: str, update: dict) -> Iterator[Event]:
+        ts = time.time()
+
+        # ---- compaction -------------------------------------------------------
+        if node == "compaction":
+            error = update.get("compaction_error")
+            if error:
+                yield Event(
+                    type=EventType.ERROR,
+                    payload={"message": "Compaction skipped: " + error, "recoverable": True},
+                    agent=agent, node=node, ts=ts,
+                )
+                return
             summary = update.get("summary")
             if summary:
-                yield Event(agent=agent, type=EventType.COMPACTION, payload={"summary":summary})
+                payload = {"summary": summary}
+                info = update.get("compaction_info")
+                if info:
+                    payload.update(info)
+                yield Event(
+                    type=EventType.COMPACTION,
+                    payload=payload,
+                    agent=agent, node=node, ts=ts,
+                )
             return
-        
-        
-        # This one is not done yet. check again
+
+        # ---- reasoning (one model call) --------------------------------------
         if node == "reasoning":
-            msgs = update.get("messages") or []
-            if not msgs:
-                return
-            msg = msgs[-1]
-            if not isinstance(msg, AIMessage):
+            # hard stop: iteration cap or too many malformed calls
+            if update.get("stop_reason"):
+                reason = update["stop_reason"]
+                yield Event(
+                    type=EventType.ERROR,
+                    payload={
+                        "message": {
+                            "max_iterations":       f"Stopped: reached the iteration limit ({self.max_iteration}).",
+                            "malformed_tool_calls": f"Stopped: {MAX_MALFORMED} malformed tool calls in a row.",
+                        }.get(reason, f"Stopped: {reason}"),
+                        "recoverable": False,
+                    },
+                    agent=agent, node=node, ts=ts,
+                )
                 return
 
-            ak   = msg.additional_kwargs or {}
-            think = ak.get("reasoning_content", "") or ""
+            # find the AIMessage — `messages` is a list and may also hold a retry hint
+            msgs = update.get("messages") or []
+            msg = next((m for m in msgs if isinstance(m, AIMessage)), None)
+            if msg is None:
+                return
+
+            ak    = msg.additional_kwargs or {}
+            think = ak.get("reasoning_content") or ""
             text  = msg.content if isinstance(msg.content, str) else ""
 
             if think:
-                yield Event(agent=agent, type=EventType.ASSISTANT_THINK, payload={"text": think})
+                yield Event(type=EventType.ASSISTANT_THINK,
+                            payload={"text": think},
+                            agent=agent, node=node, ts=ts)
 
-            # Emit a "chunk" alongside the text so the harness can accumulate history.
-            # (See caveat below — this is a shim, not real token streaming.)
-            yield Event(agent=agent,
-                        type=EventType.ASSISTANT_TEXT, 
+            if text or msg.tool_calls:
+                yield Event(type=EventType.ASSISTANT_TEXT,
+                            payload={"text": text, "message": msg},
+                            agent=agent, node=node, ts=ts)
+
+            # token usage — populated by the streaming loop in the node
+            yield Event(type=EventType.USAGE,
                         payload={
-                            "text": text,
-                            "chunk": AIMessageChunk(
-                                content=msg.content,
-                                additional_kwargs=msg.additional_kwargs,
-                                response_metadata=msg.response_metadata,
-                                tool_calls=msg.tool_calls,
-                                invalid_tool_calls=msg.invalid_tool_calls,
-                                usage_metadata=msg.usage_metadata,
-                                id=msg.id,
-                            ),
-                        })
+                            "input_tokens":  self.input_tokens,
+                            "output_tokens": self.output_tokens,
+                            "cache_read":    self.cache_tokens,
+                            "total_tokens":  self.total_tokens,
+                        },
+                        agent=agent, node=node, ts=ts)
+
+            # the model asked for a retry after a malformed tool call
+            if update.get("retry"):
+                yield Event(type=EventType.ERROR,
+                            payload={
+                                "message": "The model produced a malformed tool call; asking it to retry.",
+                                "recoverable": True,
+                            },
+                            agent=agent, node=node, ts=ts)
             return
-        
+
+        # ---- tool_node --------------------------------------------------------
         if node == "tool_node":
             for m in update.get("messages") or []:
                 if not isinstance(m, ToolMessage):
                     continue
 
-                name = m.name or ""
-                args = (m.additional_kwargs or {}).get("_tool_args", {})
-                text = m.content if isinstance(m.content, str) else str(m.content or "")
+                name     = m.name or ""
+                args     = (m.additional_kwargs or {}).get("_tool_args", {})
+                text     = m.content if isinstance(m.content, str) else str(m.content or "")
                 is_error = getattr(m, "status", None) == "error"
 
-                yield Event(
-                    agent=agent,
-                    type=EventType.TOOL_CALL,
-                    payload={
-                        "call_id":    m.tool_call_id,
-                        "name":       name,
-                        "args":       args,
-                        "content":    text[:DISPLAY_MAX_CHARS],
-                        "truncated":  len(text) > DISPLAY_MAX_CHARS,
-                        "full_length": len(text),
-                        "is_error":   is_error,
-                    },
-                )
-            
+                yield Event(type=EventType.TOOL_CALL,
+                            payload={
+                                "call_id":     m.tool_call_id,
+                                "name":        name,
+                                "args":        args,
+                                "content":     text[:DISPLAY_MAX_CHARS],
+                                "truncated":   len(text) > DISPLAY_MAX_CHARS,
+                                "full_length": len(text),
+                                "is_error":    is_error,
+                            },
+                            agent=agent, node=node, ts=ts)
+
+                if is_error:
+                    yield Event(type=EventType.ERROR,
+                                payload={"message": text, "recoverable": True},
+                                agent=agent, node=node, ts=ts)
+            return
+
+    def compact_messages(self, messages):
+        """Manual compaction. Caller applies the result."""
+        return self.compactor.compact(list(messages))
+
+     
 if __name__ == "__main__":
     import sys
     from langchain_core.messages import AIMessageChunk

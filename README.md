@@ -51,3 +51,26 @@ python -m utils.config
 - [ ] Make the entry point to wire everything togather.
 - [ ] Session store and management implementation.
 - [ ] cli entry point design.
+
+
+```text
+
+project/
+├── app.py
+├── config.json
+├── cli/
+│   ├── __init__.py
+│   ├── events.py
+│   └── renderer.py
+├── harness/
+│   ├── __init__.py
+│   ├── agent.py
+│   └── metadata.py
+├── model/
+│   ├── __init__.py
+│   └── model.py
+└── utils/
+    ├── __init__.py
+    └── config.py
+
+```

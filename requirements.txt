@@ -1,0 +1,18 @@
+# Core agent framework
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+langchain-ollama>=0.2.0
+langgraph>=0.2.0
+
+# Validation
+pydantic>=2.0
+
+# Config / env
+python-dotenv>=1.0
+
+# CLI rendering
+rich>=13.0
+prompt-toolkit>=3.0
+
+# Agent .md frontmatter
+python-frontmatter>=1.1

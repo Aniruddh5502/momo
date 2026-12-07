@@ -72,6 +72,8 @@ class ModelFactory():
         There will be some controls on each call the harness will be able to do
         like force reasoning, in sessions where reasoning is set to false
         """
+        config = json.loads(config_file.read_text())
+        
         # This is a override control from / commands
         if reasoning:
             config[agent_name]["reasoning"] = True
@@ -109,9 +111,9 @@ class ModelFactory():
             self.clients[self.agent_name] = ChatOllama(
                 model               =   self.model,
                 base_url            =   self.base_url,
-                temperature         =   self.temperature,
+                temperature         =   1,
                 reasoning           =   self.reasoning,
-                disable_streaming   =   self.disable_streaming,
+                disable_streaming   =   False,
                 keep_alive          =   -1,
                 num_ctx             =   self.num_ctx,
                 repeat_last_n       =   1000,

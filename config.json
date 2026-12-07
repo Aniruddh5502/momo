@@ -1,11 +1,11 @@
 {
   "main": {
     "provider": "unsloth",
-    "model": "AtomicChat/MiniCPM5-15B-A2.5B:Q4_K_M",
+    "model": "unsloth/Inkling-2-Mini-GGUF:UD-Q2_K_XL",
     "num_ctx": 25000,
     "reasoning": true,
-    "reasoning_effort": "max",
-    "preserve_thinking": true
+    "reasoning_effort": "minimal",
+    "preserve_thinking": false
   },
   "researcher": {
     "provider": "unsloth",
@@ -25,7 +25,8 @@
   },
   "harness": {
     "cachec_hash_check_show": false,
-    "token_count_show": false,
-    "show_sime_taken_to_respond": false
+    "token_count_show": true,
+    "show_sime_taken_to_respond": false,
+    "bash_permission": true
   }
 }

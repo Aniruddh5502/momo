@@ -11,22 +11,20 @@ console = Console()
 config_manager = ConfigManager()
 
 class AIMessageProcessor():
-    def __init__(self, agent:str):
+    def __init__(self, agent: str):
         self.agent_type = agent
-        config_manager = ConfigManager(agent_type=self.agent_type)
-        self.config = config_manager.get_config()
-    
+        self.config = ConfigManager(agent_type=agent).get_config()
+        
+        provider = (self.config.get(agent) or {}).get("provider")
+        provider_list = ["unsloth"]
+        
+        if provider and provider not in provider_list:
+            console.print(f"[dim]No metadata processor for provider={provider!r}[/]")
+
     def process_chunk(self, agent: str, chunk: AIMessageChunk) -> dict | None:
         provider = (self.config.get(agent) or {}).get("provider")
-
         if provider == "unsloth":
-            return self._unsloth_chunk_processor(chunk=chunk)
-        if provider == "ollama":
-            console.print("[dim]Ollama metadata extraction not implemented — "
-                        "harness/metadata.py[/]")
-            return None
-
-        console.print(f"[dim]No metadata processor for provider={provider!r}[/]")
+            return self._unsloth_chunk_processor(chunk)
         return None
 
 

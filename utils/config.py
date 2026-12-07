@@ -6,6 +6,7 @@ from rich.markdown import Markdown
 console = Console()
 
 config_file = Path(__file__).parents[1] / "config.json"
+DEFAULT_SESSIONS_DIR = Path(__file__).parents[1] / ".sessions"
 
 def clear():
     if os.name == "nt":  # Windows
@@ -50,60 +51,58 @@ class ConfigManager():
                     return
                 if idx>0:
                     self.agent_type = agents[idx-1]
-                    break
-            
-            while True:
-                params = self.config[self.agent_type]
-                print("\n\n")
-                console.print(Markdown(f"## Config\n"))
-                console.print(f"Agent [bold green]{self.agent_type}[/]")
-
-                keys = list(params.keys())
-                for i, key in enumerate(keys, start=1):
-                    val = str(params[key])
-                    console.print(f"    {i:<3} {key[:15]:<25}   {val[:30]:<30}")
-
-                raw = input("   Enter index to edit or 0 to exit: ").strip()
-                if not raw.isdigit():
-                    continue
-                idx = int(raw)
-
-                if idx == 0:
-                    print("\n")
-                    return  # or break; exit() kills the whole program
-
-                if not 1 <= idx <= len(keys):
-                    console.print("[red]Invalid index[/red]")
-                    continue
-
-                key = keys[idx - 1]
-                console.print(f"[dim bold]Parameter[/]      {key}")
-                console.print(f"[dim bold]Current Value:[/] {params[key]}")
-                user_input = input("Enter new value: ")
-                
-                # now we need to figure out the type of the variable that needs to be replaced
                     
-                if isinstance(params[key], bool):
-                    if user_input.strip().lower() in ("1", "true", "yes"):
-                        params[key] = True
-                    elif user_input.strip().lower() in ("0", "false", "no"):
-                        params[key] = False
-                    else:
-                        console.print("[red]Invalid boolean value[/red]")
+                    console.print("\n")
+                    keys = list(self.config[self.agent_type].keys())
+                    for i, key in enumerate(keys, start=1):
+                        val = str(self.config[self.agent_type][key])
+                        console.print(f" {i:<3} {key[:15]:<25}   {val[:30]:<30}")
+                    
+                    raw = input("   Enter index to edit or 0 to exit: ").strip()
+                    if not raw.isdigit():
                         continue
-
-                elif isinstance(params[key], int):
-                    try:
-                        params[key] = int(user_input)
-                    except ValueError:
-                        console.print("[red]Not a valid integer[/red]")
+                    idx = int(raw)
+                    
+                    if idx == 0:
+                        print("\n")
+                        return  # or break; exit() kills the whole program
+                    
+                    if not 1 <= idx <= len(keys):
+                        console.print("[red]Invalid index[/red]")
                         continue
+                    
+                    key = keys[idx - 1]
+                    console.print(f"[dim bold]Parameter[/]      {key}")
+                    console.print(f"[dim bold]Current Value:[/] {self.config[self.agent_type][key]}")
+                    user_input = input("Enter new value: ")
 
-                elif isinstance(params[key], str):
-                    params[key] = user_input
+                    # now we need to figure out the type of the variable that needs to be replaced
+                        
+                    if isinstance(self.config[self.agent_type][key], bool):
+                        if user_input.strip().lower() in ("1", "true", "yes"):
+                            self.config[self.agent_type][key] = True
+                        elif user_input.strip().lower() in ("0", "false", "no"):
+                            self.config[self.agent_type][key] = False
+                        else:
+                            console.print("[red]Invalid boolean value[/red]")
+                            continue
 
-                self.update()
-                
+                    elif isinstance(self.config[self.agent_type][key], int):
+                        try:
+                            self.config[self.agent_type][key] = int(user_input)
+                        except ValueError:
+                            console.print("[red]Not a valid integer[/red]")
+                            continue
+
+                    elif isinstance(self.config[self.agent_type][key], str):
+                        self.config[self.agent_type][key] = user_input
+
+                    self.update()
+
+        except (KeyboardInterrupt, SystemExit, EOFError):
+            from cli.renderer import Renderer
+            renderer = Renderer(console=console)
+            renderer.info("Exiting config manager")
         except Exception as e:
             print("\n")
             KeyboardInterrupt(e)

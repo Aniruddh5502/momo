@@ -1,0 +1,229 @@
+"""Slash commands: one class, handlers mutate the Session (or call into Harness)."""
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable
+
+from langchain_core.messages import HumanMessage
+
+if TYPE_CHECKING:
+    from cli.animation import ThinkingAnimation
+    from cli.renderer import Renderer
+    from harness.harness import Harness
+    from store.session import Session
+
+
+@dataclass
+class CommandContext:
+    harness: "Harness"
+    renderer: "Renderer"
+    animation: "ThinkingAnimation"
+
+
+class Command:
+    def __init__(self, command: str, description: str, meta: dict | None = None):
+        self.command = command
+        self.description = description
+        self.meta = meta or {}
+
+    def run(self, session: "Session", args: str, ctx: CommandContext) -> None:
+        handler: Callable | None = self.meta.get("handler")
+        if handler is not None:
+            handler(session, args, ctx)
+
+
+class CommandRegistry:
+    def __init__(self) -> None:
+        self._commands: dict[str, Command] = {}
+
+    def register(self, cmd: Command) -> None:
+        self._commands[cmd.command] = cmd
+
+    def all(self) -> list[Command]:
+        return sorted(self._commands.values(), key=lambda c: c.command)
+
+    def dispatch(self, text: str, session: "Session", ctx: CommandContext) -> bool:
+        if not text.startswith("/"):
+            return False
+        name, _, args = text[1:].partition(" ")
+        cmd = self._commands.get(name)
+        if cmd is None:
+            ctx.renderer.info(f"Unknown command: /{name}. Try /help.")
+            return True
+        cmd.run(session, args.strip(), ctx)
+        return True
+
+
+# ------------------------------------------------------------------ handlers
+
+def _help(session, args, ctx):
+    ctx.renderer.info("")
+    ctx.renderer.info("Commands:")
+    for cmd in ctx.harness.registry.all():
+        ctx.renderer.info(f"  /{cmd.command:<10} {cmd.description}")
+    ctx.renderer.info("")
+
+
+def _exit(session, args, ctx):
+    ctx.harness.request_exit()
+
+
+def _clear(session, args, ctx):
+    session.messages = []
+    ctx.renderer.info("History cleared.")
+
+
+def _btw(session, args, ctx):
+    """Separate LLM call, no tools, no history pollution."""
+    if not args:
+        ctx.renderer.info("Usage: /btw <prompt>")
+        return
+    ctx.renderer.info(f"[btw] {args}")
+    llm = ctx.harness.agent.model_factory.build(tools=None)
+    try:
+        reply = llm.invoke([HumanMessage(content=args)])
+    except Exception as e:
+        ctx.renderer.info(f"btw failed: {type(e).__name__}: {e}")
+        return
+    text = reply.content if isinstance(reply.content, str) else str(reply.content)
+    ctx.renderer.info(text)
+
+def _tools(session, args, ctx):
+    ctx.renderer.info("")
+    for t in ctx.harness.agent.tools:
+        desc = (t.description or "").splitlines()[0] if t.description else ""
+        ctx.renderer.info(f"  {t.name:<14} {desc}")
+    ctx.renderer.info("")
+
+
+def _status(session, args, ctx):
+    agent = ctx.harness.agent
+    cfg = agent.config_manager.config.get(agent.agent, {})
+    ctx.renderer.info("")
+    ctx.renderer.info(f"  agent      {agent.agent}")
+    ctx.renderer.info(f"  provider   {cfg.get('provider', '?')}")
+    ctx.renderer.info(f"  model      {cfg.get('model', '?')}")
+    ctx.renderer.info(f"  num_ctx    {cfg.get('num_ctx', '?')}")
+    ctx.renderer.info(f"  reasoning  {cfg.get('reasoning', '?')}")
+    ctx.renderer.info(f"  messages   {len(session.messages)}")
+    ctx.renderer.info("")
+
+
+def _agent(session, args, ctx):
+    if not args:
+        ctx.renderer.info(f"Current agent: {session.agent_type}")
+        return
+    ctx.harness.switch_agent(args)
+
+
+def _sessions(session, args, ctx):
+    rows = ctx.harness.store.list(Path(session.project_root), limit=20)
+    if not rows:
+        ctx.renderer.info("No sessions yet.")
+        return
+    ctx.renderer.info("")
+    for s in rows:
+        marker = "*" if s.id == session.id else " "
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(s.updated_at))
+        title = (s.title or "(untitled)")[:40]
+        ctx.renderer.info(
+            f" {marker} {s.id:<14} {when:<17} {s.message_count:>3} msg  {title}"
+        )
+    ctx.renderer.info("")
+
+
+def _resume(session, args, ctx):
+    store = ctx.harness.store
+    if not args:
+        latest = store.latest(Path(session.project_root))
+        if latest is None:
+            ctx.renderer.info("No sessions to resume.")
+            return
+        ctx.harness.resume(latest)
+        return
+    try:
+        target = store.load(args)
+    except (FileNotFoundError, ValueError) as exc:
+        ctx.renderer.info(str(exc))
+        return
+    ctx.harness.resume(target)
+
+
+def _new(session, args, ctx):
+    ctx.harness.new_session(args or None)
+
+
+def _title(session, args, ctx):
+    if not args:
+        ctx.renderer.info(f"Title: {session.title or '(none)'}")
+        return
+    session.title = args
+    ctx.renderer.info(f"Title set to \"{args}\"")
+
+
+def _save(session, args, ctx):
+    ctx.harness.save()
+    ctx.renderer.info(f"Saved session {session.id}")
+
+
+def _session(session, args, ctx):
+    ctx.renderer.info("")
+    ctx.renderer.info(f"  id         {session.id}")
+    ctx.renderer.info(f"  agent      {session.agent_type}")
+    ctx.renderer.info(f"  project    {session.project_root}")
+    ctx.renderer.info(f"  title      {session.title or '(none)'}")
+    ctx.renderer.info(f"  messages   {len(session.messages)}")
+    ctx.renderer.info(f"  created    {time.strftime('%Y-%m-%d %H:%M', time.localtime(session.created_at))}")
+    ctx.renderer.info(f"  updated    {time.strftime('%Y-%m-%d %H:%M', time.localtime(session.updated_at))}")
+    ctx.renderer.info("")
+
+def _config(session, args, ctx):
+    """Open the interactive config editor, then rebuild the agent to pick up changes."""
+    try:
+        ctx.harness.agent.config_manager.manage_config()
+    except (KeyboardInterrupt, SystemExit):
+        pass
+
+    # config.json may have changed; rebuild so the next turn uses the new values.
+    ctx.harness.rebuild_agent()
+
+def _compact(session, args, ctx):
+    if not session.messages:
+        ctx.renderer.info("Nothing to compact.")
+        return
+    result = ctx.harness.compact_now()
+    if result.compacted:
+        ctx.renderer.info(
+            "Compacted: "
+            + str(result.tokens_before)
+            + " -> "
+            + str(result.tokens_after)
+            + " tokens ("
+            + str(len(result.dropped_ids))
+            + " messages replaced)"
+        )
+    elif result.error:
+        ctx.renderer.info("Compaction failed: " + result.error)
+    else:
+        ctx.renderer.info("Nothing to compact (history too short).")
+
+
+def register_builtin_commands(registry: CommandRegistry) -> None:
+    registry.register(Command("help",    "List commands",                     {"handler": _help}))
+    registry.register(Command("exit",    "Quit the REPL",                     {"handler": _exit}))
+    registry.register(Command("clear",   "Clear conversation history",        {"handler": _clear}))
+    registry.register(Command("btw",     "Side query (no context pollution)", {"handler": _btw}))
+    registry.register(Command("compact", "Summarize old messages",            {"handler": _compact}))
+    registry.register(Command("tools",   "List the current agent's tools",    {"handler": _tools}))
+    registry.register(Command("status",  "Show agent config",                 {"handler": _status}))
+    registry.register(Command("agent",   "Switch agent: /agent <name>",       {"handler": _agent}))
+    registry.register(Command("session", "Show current session details",      {"handler": _session}))
+    registry.register(Command("sessions","List recent sessions",              {"handler": _sessions}))
+    registry.register(Command("resume",  "Resume: /resume [id] (default: latest)", {"handler": _resume}))
+    registry.register(Command("new",     "Start a new session: /new [agent]", {"handler": _new}))
+    registry.register(Command("title",   "Show or set title: /title [text]",  {"handler": _title}))
+    registry.register(Command("save",    "Save the current session",          {"handler": _save}))
+    registry.register(Command("config",  "Edit config.json interactively",    {"handler": _config}))
+    
