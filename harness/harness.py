@@ -232,7 +232,7 @@ class Harness:
         """Manual compaction used by /compact. Applies the result immediately."""
         from cli.events import Event, EventType
         from cli.animation import ThinkingAnimation
-        anim = ThinkingAnimation()
+        anim = ThinkingAnimation(message="Compacting")
         anim.start()
         result = self.agent.compact_messages(self.session.messages)
         if not result.compacted:

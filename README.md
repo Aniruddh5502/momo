@@ -1,10 +1,14 @@
+# Introduction
+This is what I would call harness, above one layer. It manages several agents, and each agent class has its the loop but idfferent instructions set and tools set. The Tools section indicates the whole set of tools. The main agent has only 2 tools Read & Bash. I didn't think I need any more. I just added the Write tool as the model was finding it hard to use the Bash tool to Write files. It can do most of the other things.
+
 # Agent class
 - main
 - subagent
 - functions
 
 # Tools
-[bash, read, write, search, fetch, grep, task, subagent]
+[Bash, Read, Write, Search*, Fetch*, Grep*, Subagent*]
+*Tools are not imeplemented yet.
 
 # Agent as a .md file
 ```md
@@ -48,46 +52,16 @@ python -m utils.config
 - [x] Model class with agent config
 - [x] Config class done. Now updatable within the harness using slash commands(cli entrypoint slash command needs to call ConfigManager().config_manager())
 - [x] Agent Class that can take a agent.md and config and make a new agent harness with the model instantiating at once.
-- [ ] Make the entry point to wire everything togather.
-- [ ] Session store and management implementation.
-- [ ] cli entry point design.
+- [x] Make the entry point to wire everything togather.
+- [x] Session store and management implementation.
+- [x] cli entry point design.
 
 
 ```text
 
 (.env) ┌╴ ~/Desktop/code/agent
 └╴ ❱  python .momo/scripts/get_file_tree.py
-├── .sessions
-│   ├── 34dc633cae81.json
-│   ├── 34dc633cae81.meta.json
-│   ├── 3c47a13bc5dd.json
-│   ├── 3c47a13bc5dd.meta.json
-│   ├── 488075ab67b6.json
-│   ├── 488075ab67b6.meta.json
-│   ├── 54e3bf648ad0.json
-│   ├── 54e3bf648ad0.meta.json
-│   ├── 57734307863d.json
-│   ├── 57734307863d.meta.json
-│   ├── 5a8632c46d68.json
-│   ├── 5a8632c46d68.meta.json
-│   ├── 7d00bcd56a10.json
-│   ├── 7d00bcd56a10.meta.json
-│   ├── a429b595ccf2.json
-│   ├── a429b595ccf2.meta.json
-│   ├── b515d2126b45.json
-│   ├── b515d2126b45.meta.json
-│   ├── bf3a03b9c3f7.json
-│   ├── bf3a03b9c3f7.meta.json
-│   ├── c2f4c00c9ead.json
-│   ├── c2f4c00c9ead.meta.json
-│   ├── caacd9630cc6.json
-│   ├── caacd9630cc6.meta.json
-│   ├── db2df4ef41d9.json
-│   ├── db2df4ef41d9.meta.json
-│   ├── e60536c79379.json
-│   ├── e60536c79379.meta.json
-│   ├── ea1626092af1.json
-│   └── ea1626092af1.meta.json
+├── .sessions/
 ├── cli
 │   ├── animation.py
 │   ├── commands.py
@@ -107,13 +81,7 @@ python -m utils.config
 │   └── metadata.py
 ├── model
 │   └── model.py
-├── momobot.egg-info
-│   ├── dependency_links.txt
-│   ├── entry_points.txt
-│   ├── PKG-INFO
-│   ├── requires.txt
-│   ├── SOURCES.txt
-│   └── top_level.txt
+├── momobot.egg-info/
 ├── store
 │   └── session.py
 ├── test
@@ -134,3 +102,32 @@ python -m utils.config
 ├── README.md
 └── requirements.txt
 ```
+# .Env filling
+- Provide the Unsloth API KEY to connect it to local inference engine.
+- Only Unsloth is supported for now.[I don't need any other currently. Working with local models]
+
+# Installation Guide and Usages
+## Installation
+```bash
+cd momo
+pip install -e .
+```
+## Running
+```bash
+momobot
+```
+
+
+# Slash Commands
+
+1. /help        Get the list of commands and for what they are used.
+2.  /config      To edit the config setttings of the harness.
+3.  /exit        Exit the Harness
+4.  /clear       Clear the Current sessions messages list.
+5.  /new         Save the previous and start a new settion.
+6.  /status      Show agent configuration
+7.  /title       Show or set title of a session.
+8.  /sessions    List the previous sessions.
+9.  /session     Show current session details
+10. /resume      Resume some session /resume [session id]
+11. /compact     Manual compact. Auto compat happens at 75% context.
