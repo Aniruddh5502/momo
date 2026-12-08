@@ -1,24 +1,27 @@
 # Introduction
 This is what I would call harness, above one layer. It manages several agents, and each agent class has its the loop but idfferent instructions set and tools set. The Tools section indicates the whole set of tools. The main agent has only 2 tools Read & Bash. I didn't think I need any more. I just added the Write tool as the model was finding it hard to use the Bash tool to Write files. It can do most of the other things.
 
-# Agent class
-- main
-- subagent
-- functions
 
 # Tools
 [Bash, Read, Write, Search*, Fetch*, Grep*, Subagent*]
 *Tools are not imeplemented yet.
 
+
+# Agent class
+- main
+- subagent
+- functions
+To add new agents add file in harness/agents/<agent-name>.md
+
 # Agent as a .md file
 ```md
 ---
-agent-class: <what-type-of-agent>
-model-name: <model-name>
-reasoning: <boolean>
-num_ctx: <integer>
-tools: <list-of-tools>
+name: <agent-name>
+tools: list of tools you want to give it eg. [Bash, Write]
+color: color you want to distinguish the agent with eg."#cb5b1f" 
+description: This is a optional description
 ---
+
 # Identity & Task
 - what does this agent do, and how does it do that.
 
@@ -48,7 +51,7 @@ python -m test.demo
 python -m utils.config
 ```
 
-# Todo
+## Todo
 - [x] Model class with agent config
 - [x] Config class done. Now updatable within the harness using slash commands(cli entrypoint slash command needs to call ConfigManager().config_manager())
 - [x] Agent Class that can take a agent.md and config and make a new agent harness with the model instantiating at once.
@@ -102,23 +105,24 @@ python -m utils.config
 ├── README.md
 └── requirements.txt
 ```
-# .Env filling
+
+## .Env filling
 - Provide the Unsloth API KEY to connect it to local inference engine.
 - Only Unsloth is supported for now.[I don't need any other currently. Working with local models]
 
-# Installation Guide and Usages
-## Installation
+## Installation Guide and Usages
+### Installation
 ```bash
 cd momo
 pip install -e .
 ```
-## Running
+### Running
 ```bash
 momobot
 ```
 
 
-# Slash Commands
+## Slash Commands
 
 1. /help        Get the list of commands and for what they are used.
 2.  /config      To edit the config setttings of the harness.
