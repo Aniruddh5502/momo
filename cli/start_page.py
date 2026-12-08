@@ -1,4 +1,4 @@
-from momo.store.sessions import Session
+from store.session import Session
 
 def draw_startpage(session:Session):
     import os, shutil
