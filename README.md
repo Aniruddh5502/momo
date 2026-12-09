@@ -2,6 +2,7 @@
 ## Introduction
 This is what I would call harness, above one layer. It manages several agents, and each agent class has its the loop but idfferent instructions set and tools set. The Tools section indicates the whole set of tools. The main agent has only 2 tools Read & Bash. I didn't think I need any more. I just added the Write tool as the model was finding it hard to use the Bash tool to Write files. It can do most of the other things.
 
+
 # Tools
 [Bash, Read, Write, Search*, Fetch*, Grep*, Subagent*]
 *Tools are not imeplemented yet.
