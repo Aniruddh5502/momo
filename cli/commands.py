@@ -14,6 +14,12 @@ if TYPE_CHECKING:
     from harness.harness import Harness
     from store.session import Session
 
+book_cloth      =   "#CC785C"
+error           =   "#BF4D43"
+focus           =   "#61AAF2"
+white           =   "#FFFFFF"
+black           =   "#000000"
+cloud_light     =   "#BFBFBA"
 
 @dataclass
 class CommandContext:
@@ -62,7 +68,7 @@ def _help(session, args, ctx):
     ctx.renderer.info("")
     ctx.renderer.info("Commands:")
     for cmd in ctx.harness.registry.all():
-        ctx.renderer.info(f"  /{cmd.command:<10} {cmd.description}")
+        ctx.renderer.info(f"  [{book_cloth}]/{cmd.command:<10}[/] [dim]{str(cmd.description)}[/]")
     ctx.renderer.info("")
 
 

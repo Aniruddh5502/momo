@@ -8,10 +8,13 @@ from rich.console import Console
 from prompt_toolkit import PromptSession
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.formatted_text import ANSI
+from prompt_toolkit.patch_stdout import patch_stdout
 
+# local imports
 from harness.harness import Harness
 from store.session import SessionStore
 from cli.start_page import draw_startpage
+from cli.slash_autocomplete import SlashCompleter
 
 book_cloth      =   "#CC785C"
 error           =   "#BF4D43"
@@ -25,13 +28,25 @@ console = Console()
 def _make_session() -> PromptSession:
         """Configures the prompt toolkit session with production keybindings."""
         bindings = KeyBindings()
+        
+        # the key bindings or real time input handling
         @bindings.add("escape", "enter")
         def _submit(event):
             event.current_buffer.validate_and_handle()
         @bindings.add("enter")
         def _newline(event):
             event.current_buffer.insert_text("\n")
-        return PromptSession(key_bindings=bindings, multiline=True)
+            
+        @bindings.add("/")
+        def _slash(event):
+            buf = event.current_buffer
+            buf.insert_text("/")
+            buf.start_completion(select_first=True)
+        
+        return PromptSession(key_bindings=bindings, 
+                             multiline=True,
+                             completer=SlashCompleter(),
+                             complete_while_typing=True,)
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="momo")
@@ -70,14 +85,16 @@ def main(argv: list[str] | None = None) -> None:
     draw_startpage(session=session)
 
     while not harness.should_exit:
+        
+        console.rule(style=f"{book_cloth}")
         try:
-            console.rule(style=f"{book_cloth}")
-            text = prompt_session.prompt(ANSI("\x1b[1;36m ⟩  \x1b[0m"))
-            console.rule(style=f"{book_cloth}")
+            with patch_stdout(raw=True):
+                text = prompt_session.prompt(ANSI("\x1b[1;36m ⟩  \x1b[0m"))
         except (EOFError, KeyboardInterrupt):
             console.rule(style=f"{book_cloth}")
             console.print()
             break
+        console.rule(style=f"{book_cloth}")
         harness.handle(text)
 
 
