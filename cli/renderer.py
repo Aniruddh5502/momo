@@ -57,21 +57,20 @@ class Renderer:
 
     # ------------------------------------------------------------------ handlers
     def _on_user_message(self, e: Event, live: bool) -> None:
+        self._turn_start = time.time()              # always start the TURN_END timer
         if live:
-            self._turn_start = time.time()      # start the TURN_END timer
-            return                              # echo skipped: user already typed it
+            return                                  # echo skipped: user already typed it
         self.console.rule(style=BOOK_CLOTH)
-        self.console.print(Text.assemble(("⟩ ", "bold cyan"), e.payload.get("text", "")))
+        self.console.print(f"[{BOOK_CLOTH}]⟩ [/][{FOCUS}]{e.payload.get('text', '')}[/]")
         self.console.rule(style=BOOK_CLOTH)
         self.console.print("")
 
     def _on_assistant_text(self, e: Event, live: bool) -> None:
-        self.console.print("\n⬤ ", end="")
-        self.console.print(Markdown(e.payload.get("text", "")))
+        self.console.print(f"⬤ {e.payload.get("text", "")}")
 
     def _on_assistant_think(self, e: Event, live: bool) -> None:
-        self.console.print(Text(e.payload.get("text", ""), style="dim"))
-
+        self.console.print(f"[#696969]{e.payload.get("text","")}[/]")
+        
     def _on_tool_call(self, e: Event, live: bool) -> None:
         self._print_tool_header(e)
         self._print_tool_output(e)
@@ -114,9 +113,9 @@ class Renderer:
         name     = e.payload.get("name", "?")
         args_str = self._format_args(name, e.payload.get("args") or {})
         self.console.print(Text.assemble(
-            (" ⬤ ", "green"),
+            ("⬤ ", "green"),
             (name, "bold"),
-            (args_str, "dim"),
+            (args_str, "#696969"),
         ))
 
     def _format_args(self, name: str, raw_args: dict) -> str:
@@ -137,7 +136,7 @@ class Renderer:
         if name == "Edit":
             old_str = raw_args.get("old_str", "")
             new_str = raw_args.get("new_str", "")
-            return f"\n- {old_str}\n+ {new_str}"
+            return f"\n- [red]{old_str}[/]\n+ [green]{new_str}[/]"
 
         parts = [f"{k} {v}" for k, v in raw_args.items()]
         args_str = (" " + " ".join(parts)) if parts else ""
@@ -146,7 +145,7 @@ class Renderer:
         return args_str
 
     def _print_tool_output(self, e: Event) -> None:
-        style = "red" if e.payload.get("is_error") else "dim"
+        style = "#874949" if e.payload.get("is_error") else "#696969"
         lines = (e.payload.get("content").strip() or "").splitlines() or ["(no output)"]
         shown = lines[:MAX_RESULT_LINES]
         for i, line in enumerate(shown):

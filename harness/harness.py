@@ -118,15 +118,26 @@ class Harness:
         self.animation.stop()
         if bool(self.config.get("harness").get("bash_permission")):
             return True
-        else:
-            self.renderer.info("")
-            self.renderer.info(f"Momo wants to run: {command}", style="yellow")
-            self.renderer.info("  1. Approve")
-            self.renderer.info("  2. Decline")
+
+        app = getattr(self, "app", None)
+        if app is None:
+            # Non-TUI fallback
             try:
-                input_bool = input("Enter choice: ").strip() == "1"
-                self.renderer.info("")
-                return input_bool
+                return input(
+                    f"Momo wants to run: {command} (1=Approve, 2=Decline): "
+                ).strip() == "1"
+            except (EOFError, KeyboardInterrupt):
+                return False
+
+        with app.suspend():
+            print("")
+            print(f"Momo wants to run: {command}")
+            print("  1. Approve")
+            print("  2. Decline")
+            try:
+                result = input("Enter choice: ").strip() == "1"
+                print("")
+                return result
             except (EOFError, KeyboardInterrupt):
                 return False
 
@@ -167,8 +178,8 @@ class Harness:
             return
         self.session = self.store.create(agent_type, Path(self.session.project_root))
         self.agent   = agent
-        self.renderer.info(f"New session {self.session.id}  agent name *{agent_type}*")
-
+        
+        
     # ------------------------------------------------------------------ internals
     def _run_turn(self, text: str) -> None:
         self.animation.reset()
@@ -231,27 +242,34 @@ class Harness:
     def compact_now(self):
         """Manual compaction used by /compact. Applies the result immediately."""
         from cli.events import Event, EventType
-        from cli.animation import ThinkingAnimation
-        anim = ThinkingAnimation(message="Compacting")
+
+        anim = self.animation
+        old_message = getattr(anim, "message", None)
+        if old_message is not None:
+            anim.message = "Compacting"
         anim.start()
-        result = self.agent.compact_messages(self.session.messages)
-        if not result.compacted:
+        try:
+            result = self.agent.compact_messages(self.session.messages)
+        finally:
             anim.stop()
+            if old_message is not None:
+                anim.message = old_message
+
+        if not result.compacted:
             return result
 
-        anim.stop()
         self.session.messages = result.messages
-        self.agent.messages   = result.messages
-        self.agent.input_tokens = 0     # force a fresh count on the next turn
+        self.agent.messages = result.messages
+        self.agent.input_tokens = 0
 
         self.renderer.render(
             Event(
                 type=EventType.COMPACTION,
                 payload={
-                    "summary":       result.summary,
+                    "summary": result.summary,
                     "tokens_before": result.tokens_before,
-                    "tokens_after":  result.tokens_after,
-                    "dropped":       len(result.dropped_ids),
+                    "tokens_after": result.tokens_after,
+                    "dropped": len(result.dropped_ids),
                 },
                 agent=self.session.agent_type,
                 node="manual",
