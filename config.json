@@ -1,7 +1,7 @@
 {
   "main": {
     "provider": "unsloth",
-    "model": "unsloth/Inkling-2-Mini-GGUF:UD-Q2_K_XL",
+    "model": "mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF:Q2_K",
     "num_ctx": 28000,
     "reasoning": true,
     "reasoning_effort": "minimal",
@@ -9,7 +9,7 @@
   },
   "researcher": {
     "provider": "unsloth",
-    "model": "kaitchup/Inkling-2-Mini-dondon-GGUF:Q2_K_S",
+    "model": "mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF:Q2_K",
     "num_ctx": 60000,
     "reasoning": true,
     "reasoning_effort": "medium",
@@ -17,7 +17,7 @@
   },
   "data_analyst": {
     "provider": "unsloth",
-    "model": "kaitchup/Inkling-2-Mini-dondon-GGUF:Q2_K_S",
+    "model": "mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF:Q2_K",
     "num_ctx": 60000,
     "reasoning": true,
     "reasoning_effort": "medium",

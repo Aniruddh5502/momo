@@ -23,18 +23,14 @@ def draw_startpage(session:Session):
     
     console.print(Panel(f"""
 Model              [{book_cloth}]{model[:(width-40)]}...[/]
-Reasoning          [{book_cloth}]{reasoning}[/]
-Prerve Reasoning   [{book_cloth}]{preserve_thinking}[/]
 Effort             [{book_cloth}]{effort}[/]
 Conext Length      [{book_cloth}]{num_ctx:,} Tokens[/]
-Provider           [{book_cloth}]{provider}[/]
-Session            [{book_cloth}]{session.id[:(width-40)]}...[/]
-
+Session            [{book_cloth}]{session.id}[/]
 [dim]/help for slash commands[/]
 """, 
                             title="Momobot", 
                             subtitle="O x",
                             safe_box=True,
-                            width=width,
-                            padding=(0,5),))
-    print("\n"*2)
+                            width=width-2,
+                            padding=(0,2),))
+    

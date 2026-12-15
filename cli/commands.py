@@ -183,8 +183,13 @@ def _session(session, args, ctx):
 
 def _config(session, args, ctx):
     """Open the interactive config editor, then rebuild the agent to pick up changes."""
+    app = getattr(ctx.harness, "app", None)
     try:
-        ctx.harness.agent.config_manager.manage_config()
+        if app is not None:
+            with app.suspend():
+                ctx.harness.agent.config_manager.manage_config()
+        else:
+            ctx.harness.agent.config_manager.manage_config()
     except (KeyboardInterrupt, SystemExit):
         pass
 
