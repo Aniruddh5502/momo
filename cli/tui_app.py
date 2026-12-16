@@ -44,6 +44,7 @@ from prompt_toolkit.layout.menus import CompletionsMenu
 from prompt_toolkit.layout.processors import AfterInput, ConditionalProcessor
 from prompt_toolkit.mouse_events import MouseEvent, MouseEventType
 from prompt_toolkit.styles import Style
+from prompt_toolkit.layout.dimension import Dimension
 from rich.console import Console
 from rich.markup import escape
 
@@ -253,6 +254,21 @@ class TuiApp:
             self._scroll_down()
 
         return kb
+    
+    def _input_height(self):
+        buf = self.input_buffer
+        text = buf.text
+        info = self._output_window.render_info
+        width = max(1, info.window_width if info else shutil.get_terminal_size().columns)
+        # account for the 1-col cursor and the placeholder/AfterInput not taking space
+        usable = max(1, width - 1)
+
+        lines = text.split("\n")
+        total = 0
+        for line in lines:
+            total += max(1, -(-len(line) // usable))   # ceil division
+        # the trailing newline case: cursor on the last line
+        return Dimension.exact(max(1, min(total, 8)))   # cap at 8 rows
 
     def _build_layout(self) -> Layout:
         output_window = Window(
@@ -283,12 +299,12 @@ class TuiApp:
                 focusable=True,
                 input_processors=[
                     ConditionalProcessor(
-                        AfterInput("Type a message... or /help", style="class:placeholder"),
+                        AfterInput(" Type a message... or /help", style="class:placeholder"),
                         filter=input_is_empty,
                     ),
                 ],
             ),
-            height=1,
+            height=self._input_height,
             wrap_lines=True,
             style="class:input",
         )
