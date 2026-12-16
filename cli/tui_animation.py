@@ -32,7 +32,7 @@ class TuiAnimation:
             frame = self.frames[self._frame_idx % len(self.frames)]
             tokens = self._tokens
         suffix = f" ({format_tokens(tokens)} tokens)" if tokens > 0 else ""
-        return f"{frame} {self.message}…{suffix}"
+        return f" {frame} {self.message}…{suffix}"
 
     def add_tokens(self, n: int = 1) -> None:
         with self._lock:

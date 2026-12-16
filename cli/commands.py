@@ -1,236 +1,384 @@
-"""Slash commands: one class, handlers mutate the Session (or call into Harness)."""
+"""Slash commands. Type / in the input box to see them.
+
+Every command is a plain function with two inputs:
+  harness  - the object that owns the session and the agent
+  args     - the text typed after the command name (may be empty)
+
+The COMMANDS table at the bottom is the ONLY list of commands.
+/help, the autocomplete menu and the dispatcher all read from it.
+
+Text typed by the user or returned by the model is passed through escape()
+before it is printed, so square brackets are shown as they are.
+"""
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable
 
 from langchain_core.messages import HumanMessage
+from rich.markup import escape
 
-if TYPE_CHECKING:
-    from cli.animation import ThinkingAnimation
-    from cli.renderer import Renderer
-    from harness.harness import Harness
-    from store.session import Session
+from cli.picker import Picker, PickerItem
 
 
-@dataclass
-class CommandContext:
-    harness: "Harness"
-    renderer: "Renderer"
-    animation: "ThinkingAnimation"
+# ------------------------------------------------------------------ helpers
+
+def _one_line(text: str) -> str:
+    """Collapse newlines and extra spaces so a value fits on one line."""
+    return " ".join(str(text).split())
 
 
-class Command:
-    def __init__(self, command: str, description: str, meta: dict | None = None):
-        self.command = command
-        self.description = description
-        self.meta = meta or {}
-
-    def run(self, session: "Session", args: str, ctx: CommandContext) -> None:
-        handler: Callable | None = self.meta.get("handler")
-        if handler is not None:
-            handler(session, args, ctx)
+def _when(timestamp: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(timestamp))
 
 
-class CommandRegistry:
-    def __init__(self) -> None:
-        self._commands: dict[str, Command] = {}
-
-    def register(self, cmd: Command) -> None:
-        self._commands[cmd.command] = cmd
-
-    def all(self) -> list[Command]:
-        return sorted(self._commands.values(), key=lambda c: c.command)
-
-    def dispatch(self, text: str, session: "Session", ctx: CommandContext) -> bool:
-        if not text.startswith("/"):
-            return False
-        name, _, args = text[1:].partition(" ")
-        cmd = self._commands.get(name)
-        if cmd is None:
-            ctx.renderer.info(f"Unknown command: /{name}. Try /help.")
-            return True
-        cmd.run(session, args.strip(), ctx)
-        return True
+def _need_tui(harness):
+    """Menus only exist in the full-screen app. Returns the app, or None after a message."""
+    if harness.app is None:
+        harness.renderer.info("This needs the full-screen app.")
+    return harness.app
 
 
-# ------------------------------------------------------------------ handlers
+# ------------------------------------------------------------------ simple commands
 
-def _help(session, args, ctx):
-    ctx.renderer.info("")
-    ctx.renderer.info("Commands:")
-    for cmd in ctx.harness.registry.all():
-        ctx.renderer.info(f"  /{cmd.command:<10} {cmd.description}")
-    ctx.renderer.info("")
-
-
-def _exit(session, args, ctx):
-    ctx.harness.request_exit()
-
-
-def _clear(session, args, ctx):
-    session.messages = []
-    ctx.renderer.info("[dim]History cleared. No left messages in this session[/]")
+def _help(harness, args):
+    info = harness.renderer.info
+    info("")
+    info("Commands:")
+    for name, description in command_list():
+        info(f"  {name:<10} {escape(description)}")
+    info("")
+    info("Keys: Enter = new line · Esc+Enter = send · Tab = complete · Esc = cancel · PgUp/PgDn = scroll")
+    info("")
 
 
-def _btw(session, args, ctx):
-    """Separate LLM call, no tools, no history pollution."""
+def _exit(harness, args):
+    harness.request_exit()
+
+
+def _clear(harness, args):
+    harness.session.messages = []
+    harness.renderer.info("Conversation cleared. The session itself is unchanged.")
+
+
+def _btw(harness, args):
+    """A side question: one model call with no tools, and it is not saved in the chat history."""
+    info = harness.renderer.info
     if not args:
-        ctx.renderer.info("Usage: /btw <prompt>")
+        info("Usage: /btw <question>")
         return
-    ctx.renderer.info(f"[btw] {args}")
-    llm = ctx.harness.agent.model_factory.build(tools=None)
+    info(escape(f"[btw] {args}"))
+    llm = harness.agent.model_factory.build(tools=None)
     try:
         reply = llm.invoke([HumanMessage(content=args)])
-    except Exception as e:
-        ctx.renderer.info(f"btw failed: {type(e).__name__}: {e}")
+    except Exception as exc:
+        info(escape(f"btw failed: {type(exc).__name__}: {exc}"))
         return
     text = reply.content if isinstance(reply.content, str) else str(reply.content)
-    ctx.renderer.info(text)
-
-def _tools(session, args, ctx):
-    ctx.renderer.info("")
-    for t in ctx.harness.agent.tools:
-        desc = (t.description or "").splitlines()[0] if t.description else ""
-        ctx.renderer.info(f"  {t.name:<14} {desc}")
-    ctx.renderer.info("")
+    info(escape(text))
 
 
-def _status(session, args, ctx):
-    agent = ctx.harness.agent
-    cfg = agent.config_manager.config.get(agent.agent, {})
-    ctx.renderer.info("")
-    ctx.renderer.info(f"  [dim]Agent      [/][dim #f17746]{agent.agent}[/]")
-    ctx.renderer.info(f"  [dim]Provider   [/][dim #f17746]{cfg.get('provider', '?')}[/]")
-    ctx.renderer.info(f"  [dim]Model      [/][dim #f17746]{cfg.get('model', '?')}[/]")
-    ctx.renderer.info(f"  [dim]NUM_CTX    [/][dim #f17746]{cfg.get('num_ctx', '?')}[/]")
-    ctx.renderer.info(f"  [dim]Reasoning  [/][dim #f17746]{cfg.get('reasoning', '?')}[/]")
-    ctx.renderer.info(f"  [dim]Messages   [/][dim #f17746]{len(session.messages)}[/]")
-    ctx.renderer.info("")
+def _tools(harness, args):
+    info = harness.renderer.info
+    info("")
+    for tool in harness.agent.tools:
+        lines = (tool.description or "").splitlines()
+        first_line = lines[0] if lines else ""
+        info(f"  {tool.name:<14} {escape(first_line)}")
+    info("")
 
 
-def _agent(session, args, ctx):
+def _status(harness, args):
+    agent = harness.agent
+    cfg = harness.config_mngr.get_config().get(agent.agent, {})
+    rows = [
+        ("Agent", agent.agent),
+        ("Provider", cfg.get("provider", "?")),
+        ("Model", cfg.get("model", "?")),
+        ("Context", cfg.get("num_ctx", "?")),
+        ("Reasoning", cfg.get("reasoning", "?")),
+        ("Effort", cfg.get("reasoning_effort", "?")),
+        ("Messages", len(harness.session.messages)),
+    ]
+    harness.renderer.info("")
+    for label, value in rows:
+        harness.renderer.info(f"  {label:<12} {escape(str(value))}")
+    harness.renderer.info("")
+
+
+def _session(harness, args):
+    session = harness.session
+    rows = [
+        ("Session ID", session.id),
+        ("Agent Type", session.agent_type),
+        ("Working DIR", session.project_root),
+        ("Title", session.title or "(none)"),
+        ("Messages", len(session.messages)),
+        ("Created", _when(session.created_at)),
+        ("Updated", _when(session.updated_at)),
+    ]
+    harness.renderer.info("")
+    for label, value in rows:
+        harness.renderer.info(f"  {label:<14} {escape(str(value))}")
+    harness.renderer.info("")
+
+
+def _save(harness, args):
+    harness.save()
+    harness.renderer.info(f"Saved session {harness.session.id}")
+
+
+def _title(harness, args):
+    info = harness.renderer.info
     if not args:
-        ctx.renderer.info(f"Current agent: {session.agent_type}")
+        info("Title: " + escape(harness.session.title or "(none)"))
         return
-    ctx.harness.switch_agent(args)
+    harness.session.title = _one_line(args)
+    info("Title set to: " + escape(harness.session.title))
 
 
-def _sessions(session, args, ctx):
-    rows = ctx.harness.store.list(Path(session.project_root), limit=20)
-    if not rows:
-        ctx.renderer.info("No sessions yet.")
+def _compact(harness, args):
+    if not harness.session.messages:
+        harness.renderer.info("Nothing to compact.")
         return
-    ctx.renderer.info("")
-    for s in rows:
-        marker = "*" if s.id == session.id else " "
-        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(s.updated_at))
-        title = (s.title or "(untitled)")[:40]
-        ctx.renderer.info(
-            f"[dim] {marker} {s.id:<14} {when:<17} {s.message_count:>3} msg[/][dim #f17746]  {title}[/]"
-        )
-    ctx.renderer.info("")
+    # On success harness.compact_now() already prints the "[context compacted]" line.
+    result = harness.compact_now()
+    if result.error:
+        harness.renderer.info(escape("Compaction failed: " + result.error))
+    elif not result.compacted:
+        harness.renderer.info("Nothing to compact (history too short).")
 
 
-def _resume(session, args, ctx):
-    store = ctx.harness.store
-    if not args:
-        latest = store.latest(Path(session.project_root))
-        if latest is None:
-            ctx.renderer.info("No sessions to resume.")
+# ------------------------------------------------------------------ commands that switch things
+
+def _new(harness, args):
+    harness.new_session(args or None)
+
+
+def _agent(harness, args):
+    names = harness.agent_names()
+    if args:
+        if args not in names:
+            harness.renderer.info(escape(f"No agent named '{args}'. Choices: {', '.join(names)}"))
             return
-        ctx.harness.resume(latest)
+        harness.switch_agent(args)
         return
-    try:
-        target = store.load(args)
-    except (FileNotFoundError, ValueError) as exc:
-        ctx.renderer.info(str(exc))
+
+    app = _need_tui(harness)
+    if app is None:
         return
-    ctx.harness.resume(target)
+
+    def make_items():
+        items = []
+        for name in harness.agent_names():
+            label = name
+            if name == harness.session.agent_type:
+                label += "   (current)"
+            items.append(PickerItem(label, name))
+        return items
+
+    def on_choose(item):
+        app.close_picker()
+        harness.switch_agent(item.value)
+
+    app.open_picker(Picker("Choose an agent", make_items, on_choose))
 
 
-def _new(session, args, ctx):
-    from cli.start_page import draw_startpage
-    draw_startpage(session=session)
-    ctx.harness.new_session(args or None)
+def _session_label(summary, current_id):
+    title = _one_line(summary.title or "(untitled)")[:40]
+    label = f"{summary.id}   {_when(summary.updated_at)}   {summary.message_count:>3} msg   {title}"
+    if summary.id == current_id:
+        label += "   (current)"
+    return label
 
 
-def _title(session, args, ctx):
-    if not args:
-        ctx.renderer.info(f"Title: {session.title or '(none)'}")
+def _sessions(harness, args):
+    rows = harness.store.list(Path(harness.session.project_root), limit=20)
+    if not rows:
+        harness.renderer.info("No sessions yet.")
         return
-    session.title = args
-    ctx.renderer.info(f"Title set to \"{args}\"")
-
-
-def _save(session, args, ctx):
-    ctx.harness.save()
-    ctx.renderer.info(f"Saved session {session.id}")
-
-
-def _session(session, args, ctx):
-    ctx.renderer.info("")
-    ctx.renderer.info(f"[dim]  Session ID        [/][dim #f17746]{session.id}[/]")
-    ctx.renderer.info(f"[dim]  Agent Type        [/][dim #f17746]{session.agent_type}[/]")
-    ctx.renderer.info(f"[dim]  Working DIR       [/][dim #f17746]{session.project_root}[/]")
-    ctx.renderer.info(f"[dim]  Session Title     [/][dim #f17746]{session.title or '(none)'}[/]")
-    ctx.renderer.info(f"[dim]  Messages Number   [/][dim #f17746]{len(session.messages)}[/]")
-    ctx.renderer.info(f"[dim]  Created           [/][dim #f17746]{time.strftime('%Y-%m-%d %H:%M', time.localtime(session.created_at))}[/]")
-    ctx.renderer.info(f"[dim]  Updated           [/][dim #f17746]{time.strftime('%Y-%m-%d %H:%M', time.localtime(session.updated_at))}[/]")
-    ctx.renderer.info("")
-
-def _config(session, args, ctx):
-    """Open the interactive config editor, then rebuild the agent to pick up changes."""
-    app = getattr(ctx.harness, "app", None)
-    try:
-        if app is not None:
-            with app.suspend():
-                ctx.harness.agent.config_manager.manage_config()
-        else:
-            ctx.harness.agent.config_manager.manage_config()
-    except (KeyboardInterrupt, SystemExit):
-        pass
-
-    # config.json may have changed; rebuild so the next turn uses the new values.
-    ctx.harness.rebuild_agent()
-
-def _compact(session, args, ctx):
-    if not session.messages:
-        ctx.renderer.info("Nothing to compact.")
-        return
-    result = ctx.harness.compact_now()
-    if result.compacted:
-        ctx.renderer.info(
-            "Compacted: "
-            + str(result.tokens_before)
-            + " -> "
-            + str(result.tokens_after)
-            + " tokens ("
-            + str(len(result.dropped_ids))
-            + " messages replaced)"
+    harness.renderer.info("")
+    for summary in rows:
+        marker = "*" if summary.id == harness.session.id else " "
+        title = _one_line(summary.title or "(untitled)")[:40]
+        harness.renderer.info(
+            escape(f"  {marker} {summary.id:<14} {_when(summary.updated_at):<17} {summary.message_count:>3} msg  {title}")
         )
-    elif result.error:
-        ctx.renderer.info("Compaction failed: " + result.error)
+    harness.renderer.info("")
+
+
+def _resume(harness, args):
+    store = harness.store
+    project = Path(harness.session.project_root)
+
+    if args:
+        try:
+            target = store.load(args)
+        except (FileNotFoundError, ValueError) as exc:
+            harness.renderer.info(escape(str(exc)))
+            return
+        harness.resume(target)
+        return
+
+    app = _need_tui(harness)
+    if app is None:
+        return
+    if not store.list(project, limit=20):
+        harness.renderer.info("No sessions to resume.")
+        return
+
+    def make_items():
+        return [
+            PickerItem(_session_label(s, harness.session.id), s.id)
+            for s in store.list(project, limit=20)
+        ]
+
+    def on_choose(item):
+        app.close_picker()
+        try:
+            target = store.load(item.value)
+        except (FileNotFoundError, ValueError) as exc:
+            harness.renderer.info(escape(str(exc)))
+            return
+        harness.resume(target)
+
+    app.open_picker(Picker("Resume a session", make_items, on_choose))
+
+
+# ------------------------------------------------------------------ /config: settings menus
+
+def _config(harness, args):
+    app = _need_tui(harness)
+    if app is None:
+        return
+    sections = list(harness.config_mngr.get_config().keys())
+    if args:
+        if args not in sections:
+            harness.renderer.info(escape(f"No settings section '{args}'. Choices: {', '.join(sections)}"))
+            return
+        _open_section(harness, app, args)
     else:
-        ctx.renderer.info("Nothing to compact (history too short).")
+        _open_sections(harness, app)
 
 
-def register_builtin_commands(registry: CommandRegistry) -> None:
-    registry.register(Command("help",    "List commands",                     {"handler": _help}))
-    registry.register(Command("exit",    "Quit the REPL",                     {"handler": _exit}))
-    registry.register(Command("clear",   "Clear conversation history",        {"handler": _clear}))
-    registry.register(Command("btw",     "Side query (no context pollution)", {"handler": _btw}))
-    registry.register(Command("compact", "Summarize old messages",            {"handler": _compact}))
-    registry.register(Command("tools",   "List the current agent's tools",    {"handler": _tools}))
-    registry.register(Command("status",  "Show agent config",                 {"handler": _status}))
-    registry.register(Command("agent",   "Switch agent: /agent <name>",       {"handler": _agent}))
-    registry.register(Command("session", "Show current session details",      {"handler": _session}))
-    registry.register(Command("sessions","List recent sessions",              {"handler": _sessions}))
-    registry.register(Command("resume",  "Resume: /resume [id] (default: latest)", {"handler": _resume}))
-    registry.register(Command("new",     "Start a new session: /new [agent]", {"handler": _new}))
-    registry.register(Command("title",   "Show or set title: /title [text]",  {"handler": _title}))
-    registry.register(Command("save",    "Save the current session",          {"handler": _save}))
-    registry.register(Command("config",  "Edit config.json interactively",    {"handler": _config}))
-    
+def _section_label(section, values):
+    if section == "harness":
+        return "harness      app flags"
+    return f"{section:<12} {values.get('provider', '?')} / {values.get('model', '?')}"
+
+
+def _open_sections(harness, app):
+    """Top level: one row per section of config.json."""
+
+    def make_items():
+        config = harness.config_mngr.get_config()
+        return [PickerItem(_section_label(s, v), s) for s, v in config.items()]
+
+    def on_choose(item):
+        _open_section(harness, app, item.value)
+
+    app.open_picker(Picker(
+        "Settings: choose a section", make_items, on_choose,
+        hint="↑/↓ move · Enter open · Esc close",
+    ))
+
+
+def _open_section(harness, app, section):
+    """Second level: one row per setting in that section."""
+
+    def make_items():
+        values = harness.config_mngr.get_config()[section]
+        return [PickerItem(f"{key:<24} {value}", key) for key, value in values.items()]
+
+    def on_choose(item):
+        key = item.value
+        values = harness.config_mngr.get_config()[section]
+        current = values[key]
+        if isinstance(current, bool):
+            # True/False settings flip straight away.
+            _save_setting(harness, app, section, key, not current)
+        else:
+            # Anything else is typed into the input box.
+            def on_submit(text):
+                _set_from_text(harness, app, section, key, text)
+
+            # The box starts empty; the current value is shown in the label. Empty = no change.
+            app.ask_text(f"{section} → {key}   (now: {current})", "", on_submit)
+
+    app.open_picker(Picker(
+        f"Settings: {section}", make_items, on_choose,
+        hint="↑/↓ move · Enter change · Esc back",
+    ))
+
+
+def _set_from_text(harness, app, section, key, text):
+    if text == "":
+        harness.renderer.info(f"{section}.{key} was not changed.")
+        app.reload_picker()
+        return
+    values = harness.config_mngr.get_config()[section]
+    old_value = values[key]
+    if isinstance(old_value, int) and not isinstance(old_value, bool):
+        try:
+            new_value = int(text)
+        except ValueError:
+            harness.renderer.info(escape(f"'{text}' is not a whole number. {section}.{key} was not changed."))
+            return
+    else:
+        new_value = text
+    _save_setting(harness, app, section, key, new_value)
+
+
+def _save_setting(harness, app, section, key, value):
+    """Write one setting to config.json and apply it."""
+    harness.config_mngr.get_config()[section][key] = value
+    harness.config_mngr.update()
+    harness.renderer.info(escape(f"Saved {section}.{key} = {value}"))
+
+    if section == "harness":
+        harness.renderer.reload_flags()
+    elif section == harness.session.agent_type:
+        # The running agent was built from the old values, so rebuild it.
+        harness.rebuild_agent()
+    app.reload_picker()
+
+
+# ------------------------------------------------------------------ the command table
+
+COMMANDS = {
+    #  name       (description shown in /help and the menu,   function)
+    "help":     ("List commands and keys",                      _help),
+    "exit":     ("Quit momo",                                   _exit),
+    "clear":    ("Clear the messages in this session",          _clear),
+    "btw":      ("Side question, not saved to the chat: /btw <question>", _btw),
+    "compact":  ("Summarize old messages to free up context",   _compact),
+    "tools":    ("List the current agent's tools",              _tools),
+    "status":   ("Show the current agent's model settings",     _status),
+    "config":   ("Change settings: /config [section]",          _config),
+    "agent":    ("Switch agent: /agent [name]",                 _agent),
+    "session":  ("Show this session's details",                 _session),
+    "sessions": ("List recent sessions",                        _sessions),
+    "resume":   ("Resume a session: /resume [id]",              _resume),
+    "new":      ("Start a new session: /new [agent]",           _new),
+    "title":    ("Show or set the session title: /title [text]", _title),
+    "save":     ("Save the current session",                    _save),
+}
+
+
+def command_list():
+    """(name, description) pairs for /help and the autocomplete menu, sorted by name."""
+    return [("/" + name, COMMANDS[name][0]) for name in sorted(COMMANDS)]
+
+
+def run_command(harness, text):
+    """Run a slash command. Returns False if the text is not a command at all."""
+    if not text.startswith("/"):
+        return False
+    name, _, args = text[1:].partition(" ")
+    name = name.strip()
+    entry = COMMANDS.get(name)
+    if entry is None:
+        harness.renderer.info(escape(f"Unknown command: /{name}. Try /help."))
+        return True
+    entry[1](harness, args.strip())
+    return True

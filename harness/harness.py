@@ -1,18 +1,23 @@
-"""Harness: owns the session, runs commands, drives the agent turn, dispatches rendering."""
+"""Harness: owns the session and the agent, runs slash commands, and runs agent turns."""
 from __future__ import annotations
-import frontmatter
+
 from pathlib import Path
 
+import frontmatter
+from rich.markup import escape
+
 from cli.animation import ThinkingAnimation
-from cli.commands import CommandContext, CommandRegistry, register_builtin_commands
-from cli.events import EventType
+from cli.commands import run_command
+from cli.events import Event, EventType
 from cli.renderer import Renderer
+from cli.start_page import draw_startpage
 from harness.agent import Agent
 from model.model import ModelFactory
 from store.session import Session, SessionStore
-from utils.config import ConfigManager
 from tools.context import ToolContext
 from tools.tools import get_system_tools
+from utils.config import ConfigManager
+
 
 class Harness:
     def __init__(
@@ -22,34 +27,35 @@ class Harness:
         store: SessionStore | None = None,
         renderer: Renderer | None = None,
         animation: ThinkingAnimation | None = None,
-        agent_type: str | None = None
+        agent_type: str | None = None,
     ) -> None:
-        self.store      = store or SessionStore()
-        self.session    = session
-        self.renderer   = renderer or Renderer()
-        self.animation  = animation or ThinkingAnimation(message="Thinking")
-        self.registry   = CommandRegistry()
+        self.store = store or SessionStore()
+        self.session = session
+        self.renderer = renderer or Renderer()
+        self.animation = animation or ThinkingAnimation(message="Thinking")
         self.agent_type = agent_type
         self.tools: list = []
         self.system_prompt: str = "You are a helpful agent."
         self.agent_spec: dict = {}
         self.config_mngr = ConfigManager()
-        self.config      =  self.config_mngr.get_config()
-        
-        register_builtin_commands(self.registry)
 
-        self.agent = self._build_agent(session.agent_type)   # raises on bad agent_type
+        self.app = None            # the full-screen app sets this; None when there is no app
         self._exit_requested = False
-        self._summarize()
+
+        self.agent = self._build_agent(session.agent_type)   # raises on a bad agent type
+
+    # ------------------------------------------------------------------ agent setup
+    def agent_names(self) -> list[str]:
+        """Names of the agents that have a file in harness/agents/."""
+        folder = Path(__file__).parent / "agents"
+        return sorted(path.stem for path in folder.glob("*.md"))
 
     def parse_agent_file(self) -> None:
-        """Load this agent's .md, resolve its tools by name, and set self.tools / self.system_prompt."""
+        """Read this agent's .md file, look up its tools by name, and set self.tools / self.system_prompt."""
         if self.agent_type is None:
             self.agent_type = "main"
 
-        agent_dir  = Path(__file__).parent / "agents"
-        agent_file = agent_dir / f"{self.agent_type}.md"
-
+        agent_file = Path(__file__).parent / "agents" / f"{self.agent_type}.md"
         if not agent_file.is_file():
             raise FileNotFoundError(f"Agent file not found: {agent_file}")
 
@@ -63,46 +69,55 @@ class Harness:
         if not isinstance(wanted, list):
             raise ValueError(f"'tools' must be a list in {agent_file}, got {type(wanted).__name__}")
 
-        # build ToolContext — tools need project_root, and Bash needs confirm for risky commands
         ctx = ToolContext(
             project_root=Path(self.session.project_root),
             confirm=self.confirm_command,
         )
+        available = {tool.name: tool for tool in get_system_tools(ctx)}
 
-        # get_system_tools(ctx) returns [Bash, Write, Read, Edit] — a LIST of @tool objects
-        available = {t.name: t for t in get_system_tools(ctx)}
-
-        missing = [n for n in wanted if n not in available]
+        missing = [name for name in wanted if name not in available]
         if missing:
             raise ValueError(
                 f"Agent '{self.agent_type}' wants tools {missing} but only "
                 f"{sorted(available)} are available"
             )
 
-        self.tools         = [available[n] for n in wanted]
+        self.tools = [available[name] for name in wanted]
         self.system_prompt = post.content.strip() or (
             "You are a helpful agent. Always do what the user tells you to do."
         )
         self.agent_spec = {
-            "name":          post.get("name"),
-            "tools":         wanted,
-            "description":   post.get("description"),
-            "color":         post.get("color"),
+            "name": post.get("name"),
+            "tools": wanted,
+            "description": post.get("description"),
+            "color": post.get("color"),
             "system_prompt": self.system_prompt,
         }
-    
-    # ------------------------------------------------------------------ public
+
+    def _build_agent(self, agent_type: str) -> Agent:
+        self.agent_type = agent_type
+        self.parse_agent_file()
+        factory = ModelFactory(agent_name=agent_type)
+        agent = Agent(
+            agent_type=agent_type,
+            config_manager=self.config_mngr,
+            model_factory=factory,
+            system_prompt=self.system_prompt,
+            tools=self.tools,
+            on_progress=self.animation.add_tokens,
+        )
+        agent.compile_graph()
+        return agent
+
+    # ------------------------------------------------------------------ input
     def handle(self, text: str) -> None:
-        """One line of input: command or agent turn. Auto-saves after either."""
+        """One line of input: a slash command or a message to the agent. Saves afterwards."""
         text = text.strip()
         if not text:
             return
-
-        ctx = CommandContext(harness=self, renderer=self.renderer, animation=self.animation)
-        if self.registry.dispatch(text, self.session, ctx):
+        if run_command(self, text):
             self.save()
             return
-
         self._run_turn(text)
         self.save()
 
@@ -114,44 +129,30 @@ class Harness:
         self._exit_requested = True
 
     def confirm_command(self, command: str) -> bool:
-        """Ask the user before Bash runs a risky command."""
+        """Ask before the Bash tool runs a command. Returns True if it may run."""
         self.animation.stop()
-        if bool(self.config.get("harness").get("bash_permission")):
+        if self.config_mngr.get_config()["harness"]["bash_permission"]:
             return True
+        if self.app is None:
+            return False                       # nobody to ask, so refuse
+        choice = self.app.ask_choice(
+            f"Momo wants to run: {command}",
+            ["Approve", "Decline"],
+        )
+        return choice == 0
 
-        app = getattr(self, "app", None)
-        if app is None:
-            # Non-TUI fallback
-            try:
-                return input(
-                    f"Momo wants to run: {command} (1=Approve, 2=Decline): "
-                ).strip() == "1"
-            except (EOFError, KeyboardInterrupt):
-                return False
-
-        with app.suspend():
-            print("")
-            print(f"Momo wants to run: {command}")
-            print("  1. Approve")
-            print("  2. Decline")
-            try:
-                result = input("Enter choice: ").strip() == "1"
-                print("")
-                return result
-            except (EOFError, KeyboardInterrupt):
-                return False
-
+    # ------------------------------------------------------------------ sessions
     def save(self) -> None:
         try:
             self.store.save(self.session)
         except Exception as exc:
-            self.renderer.info(f"! failed to save session: {exc}")
+            self.renderer.info(escape(f"! failed to save session: {exc}"))
 
     def switch_agent(self, agent_type: str) -> None:
         try:
             self.agent = self._build_agent(agent_type)
         except Exception as exc:
-            self.renderer.info(f"Failed to switch to '{agent_type}': {type(exc).__name__}: {exc}")
+            self.renderer.info(escape(f"Failed to switch to '{agent_type}': {type(exc).__name__}: {exc}"))
             return
         self.session.agent_type = agent_type
         self.renderer.info(f"Switched to agent '{agent_type}'")
@@ -160,27 +161,35 @@ class Harness:
         try:
             self.agent = self._build_agent(target.agent_type)
         except Exception as exc:
-            self.renderer.info(f"Failed to resume agent '{target.agent_type}': {exc}")
+            self.renderer.info(escape(f"Failed to resume agent '{target.agent_type}': {exc}"))
             return
         self.session = target
         n = len(target.messages)
-        tail = f" · \"{target.title}\"" if target.title else ""
-        self.renderer.info(
-            f"Resumed {target.id} · agent={target.agent_type} · {n} messages{tail}"
-        )
+        tail = f' · "{escape(target.title)}"' if target.title else ""
+        self.renderer.info(f"Resumed {target.id} · agent={target.agent_type} · {n} messages{tail}")
 
     def new_session(self, agent_type: str | None = None) -> None:
         agent_type = agent_type or self.session.agent_type
         try:
             agent = self._build_agent(agent_type)
         except Exception as exc:
-            self.renderer.info(f"Failed to create agent '{agent_type}': {exc}")
+            self.renderer.info(escape(f"Failed to create agent '{agent_type}': {exc}"))
             return
         self.session = self.store.create(agent_type, Path(self.session.project_root))
-        self.agent   = agent
-        
-        
-    # ------------------------------------------------------------------ internals
+        self.agent = agent
+        draw_startpage(session=self.session, console=self.renderer.console)
+        self._summarize()
+
+    def rebuild_agent(self) -> None:
+        """Rebuild the current agent from config.json (after a /config change)."""
+        try:
+            self.agent = self._build_agent(self.session.agent_type)
+        except Exception as exc:
+            self.renderer.info(escape(f"! rebuild failed: {type(exc).__name__}: {exc}"))
+            return
+        self.renderer.info(f"Agent '{self.session.agent_type}' reloaded from config")
+
+    # ------------------------------------------------------------------ turns
     def _run_turn(self, text: str) -> None:
         self.animation.reset()
         self.animation.start()
@@ -193,67 +202,25 @@ class Harness:
         except KeyboardInterrupt:
             self.renderer.info("! turn interrupted")
         except Exception as exc:
-            self.renderer.info(f"! {type(exc).__name__}: {exc}")
+            self.renderer.info(escape(f"! {type(exc).__name__}: {exc}"))
         finally:
             self.animation.stop()
 
         self.session.messages = self.agent.messages
-
         if self.session.title is None and self.session.messages:
-            self.session.title = text[:60]
+            self.session.title = " ".join(text.split())[:60]
 
-    def _summarize(self) -> None:
-        n = len(self.session.messages)
-        if n == 0:
-            self.renderer.info(f"New session {self.session.id} · agent name {self.session.agent_type}")
-        else:
-            tail = f" · \"{self.session.title}\"" if self.session.title else ""
-            self.renderer.info(
-                f"Session {self.session.id} · agent={self.session.agent_type} · {n} messages{tail}"
-            )
-# ============================================================
-    def _build_agent(self, agent_type: str) -> Agent:
-        self.agent_type = agent_type
-        self.parse_agent_file()
-        factory = ModelFactory(agent_name=agent_type)
-        agent = Agent(
-            agent_type=agent_type,
-            model_factory=factory,
-            system_prompt=self.system_prompt,
-            tools = self.tools,
-            on_progress=self.animation.add_tokens,
-        )
-        agent.compile_graph()
-        return agent
-    
-    def rebuild_agent(self) -> None:
-        """Rebuild the current agent from config.json (e.g. after /config edits)."""
-        try:
-            self.agent = self._build_agent(self.session.agent_type)
-        except Exception as exc:
-            self.renderer.info(f"! rebuild failed: {type(exc).__name__}: {exc}")
-            return
-        self.renderer.info(f"Agent '{self.session.agent_type}' reloaded from config")
-    
-    def compact_messages(self, messages):
-        """Manual compaction. Caller applies the result."""
-        return self.compactor.compact(list(messages))
-    
     def compact_now(self):
-        """Manual compaction used by /compact. Applies the result immediately."""
-        from cli.events import Event, EventType
-
+        """Summarize the old messages now (used by /compact). Returns the compactor's result."""
         anim = self.animation
-        old_message = getattr(anim, "message", None)
-        if old_message is not None:
-            anim.message = "Compacting"
+        old_message = anim.message
+        anim.message = "Compacting"
         anim.start()
         try:
             result = self.agent.compact_messages(self.session.messages)
         finally:
             anim.stop()
-            if old_message is not None:
-                anim.message = old_message
+            anim.message = old_message
 
         if not result.compacted:
             return result
@@ -261,7 +228,6 @@ class Harness:
         self.session.messages = result.messages
         self.agent.messages = result.messages
         self.agent.input_tokens = 0
-
         self.renderer.render(
             Event(
                 type=EventType.COMPACTION,
@@ -277,3 +243,13 @@ class Harness:
             live=True,
         )
         return result
+
+    def _summarize(self) -> None:
+        n = len(self.session.messages)
+        if n == 0:
+            self.renderer.info(f"New session {self.session.id} · agent name {self.session.agent_type}")
+        else:
+            tail = f' · "{escape(self.session.title)}"' if self.session.title else ""
+            self.renderer.info(
+                f"Session {self.session.id} · agent={self.session.agent_type} · {n} messages{tail}"
+            )

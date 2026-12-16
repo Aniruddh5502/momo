@@ -1,38 +1,22 @@
-"""
-This file handles the code to auto complete the input area slash command autocomplete
+"""Autocomplete for the input box: shows the slash commands when the line starts with /.
+
+The list comes from cli/commands.py, so it never gets out of step with the real commands.
 """
 from prompt_toolkit.completion import Completer, Completion
 
+from cli.commands import command_list
 
-
-COMMANDS = [
-    ("/agent",    "Switch agent: /agent <name>"),
-    ("/btw",      "Side query (no context pollution)"),
-    ("/clear",    "Clear conversation history"),
-    ("/compact",  "Summarize old messages"),
-    ("/config",   "Edit config.json interactively"),
-    ("/exit",     "Quit the REPL"),
-    ("/help",     "List commands"),
-    ("/new",      "Start a new session: /new"),
-    ("/resume",   "Resume: /resume (default: latest)"),
-    ("/save",     "Save the current session"),
-    ("/session",  "Show current session details"),
-    ("/sessions", "List recent sessions"),
-    ("/status",   "Show agent config"),
-    ("/title",    "Show or set title: /title"),
-    ("/tools",    "List the current agent's tools"),
-]
 
 class SlashCompleter(Completer):
     def get_completions(self, document, complete_event):
         text = document.text_before_cursor
         if not text.startswith("/") or " " in text:
             return
-        for cmd, desc in COMMANDS:
-            if cmd.startswith(text.lower()):
+        for name, description in command_list():
+            if name.startswith(text.lower()):
                 yield Completion(
-                    cmd,
+                    name,
                     start_position=-len(text),
-                    display=cmd,
-                    display_meta=desc,
+                    display=name,
+                    display_meta=description,
                 )
