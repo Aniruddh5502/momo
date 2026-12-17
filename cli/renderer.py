@@ -71,7 +71,8 @@ class Renderer:
         self.console.print("")
 
     def _on_assistant_text(self, e: Event, live: bool) -> None:
-        self.console.print(Text("⬤ " + str(e.payload.get("text", ""))))
+        if str(e.payload.get("text","")) != "":
+            self.console.print(Text("⬤ " + str(e.payload.get("text", ""))))
 
     def _on_assistant_think(self, e: Event, live: bool) -> None:
         self.console.print(Text(str(e.payload.get("text", "")), style=GREY))

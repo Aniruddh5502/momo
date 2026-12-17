@@ -15,7 +15,8 @@ import platform
 import re
 import shutil
 import subprocess
-import time
+import json
+from langchain_community.tools import DuckDuckGoSearchResults
 
 from langchain_core.tools import tool
 from tools.context import ToolContext
@@ -286,4 +287,126 @@ You should only use the edit tool to edit small sections at a time."""
             except Exception as e:
                 return f"Error during edit: {str(e)}"
 
-    return [Bash, Write, Read, Edit]
+
+    @tool
+    def Search(query: str, num_results: int = 5) -> str:
+        """
+        Searches the query on Internet. Shows first lines.
+        Args:
+            query: (str type) The query you want to search
+            num_results: (int type) Number of results listed. (default=5)
+        """
+        search = DuckDuckGoSearchResults(
+            output_format='json',
+            num_results=num_results,
+            region='us-en',
+        )
+
+        max_trial = 4
+        for trial in range(max_trial):
+            try:
+                raw = search.invoke(query)
+                break
+            except Exception as e:
+                return f"Error Occured: {e}"
+        try:
+            items = json.loads(raw) if isinstance(raw, str) else raw
+        except json.JSONDecodeError:
+            return f"Search returned unparseable result: {raw[:200]}"
+
+        if not items:
+            return "No search results found."
+
+        result = ""
+        result_num = 0
+        for item in items:
+            result += (
+                f"Result No: {result_num}\n"
+                f"Data  :   {item.get('snippet', '')}\n"
+                f"Title :   {item.get('title', '')}\n"
+                f"Link  :   {item.get('link', '')}\n\n"
+            )
+            result_num += 1
+        return result.strip()
+    
+    @tool
+    def Fetch(url: str, max_chars: int = 15000) -> str:
+        """
+        Fetches the full text content of a web page. Use this AFTER Search returns
+        relevant URLs, to read the full article/page content.
+        Strips scripts, styles, navigation; returns clean text up to max_chars.
+
+        Args:
+            url: The full URL of the page to fetch (must include http:// or https://).
+            max_chars: Maximum characters to return. Defaults to 15000.
+        """
+        import re
+        import requests
+        from bs4 import BeautifulSoup
+
+        try:
+            # Basic URL validation
+            if not url.startswith(("http://", "https://")):
+                return f"Error: Invalid URL '{url}'. Must start with http:// or https://."
+
+            headers = {
+                "User-Agent": "Mozilla/5.0 (compatible; MomoAgent/1.0)"
+            }
+            response = requests.get(url, headers=headers, timeout=30)
+            response.raise_for_status()
+
+            content_type = response.headers.get("Content-Type", "").lower()
+            if "pdf" in content_type:
+                return (
+                    f"URL points to a PDF file, which Fetch cannot parse as HTML. "
+                    f"Download it locally and inspect it with a Python script. URL: {url}"
+                )
+
+            soup = BeautifulSoup(response.content, "html.parser")
+
+            # Remove non-content elements
+            for elem in soup(["script", "style", "nav", "footer", "iframe", "aside", "header"]):
+                elem.decompose()
+
+            text = soup.get_text(separator="\n", strip=True)
+            text = re.sub(r"\n{3,}", "\n\n", text)
+
+            if not text:
+                return f"Error: No readable text extracted from {url}."
+
+            if len(text) > max_chars:
+                text = text[:max_chars] + "\n\n...[Content truncated due to length]"
+
+            return f"URL: {url}\n\n{text}"
+
+        except requests.exceptions.Timeout:
+            return f"Error: Request timed out after 30 seconds for {url}."
+        except requests.exceptions.RequestException as e:
+            return f"Error fetching URL '{url}': {e}"
+        except Exception as e:
+            return f"Error processing URL '{url}': {e}"
+    
+    return [Bash, Write, Read, Edit, Search, Fetch]
+
+
+if __name__=="__main__":
+    from pathlib import Path
+    # here we shall test
+    ctx = ToolContext(
+        project_root=Path(__file__).parent.parent / "test",
+        confirm=True
+    )
+    tools = {t.name: t for t in get_system_tools(ctx=ctx)}
+    Search = tools["Search"]
+    search_result = Search.invoke({'query':"Alpha Fold"})
+    print("\n\nSearch Tool result for Alpha Fold\n")
+    from rich.console import Console
+    from rich.pretty import Pretty
+    console = Console()
+    console.print(search_result)
+    
+    # testing the fetch tool
+    Fetch = tools["Fetch"]
+    fetch_result = Fetch.invoke({'url':"https://www.google.com"})
+    console.print("\n\nFetch Tool Result\n")
+    console.print(fetch_result)

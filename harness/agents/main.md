@@ -1,6 +1,6 @@
 ---
 name: main
-tools: [Bash, Write]
+tools: [Bash, Write, Search, Fetch]
 color: "#cb5b1f"
 description: This is the main agent of this harness or the default agent.
 ---
