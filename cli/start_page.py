@@ -7,7 +7,7 @@ from rich.panel import Panel
 
 from utils.config import ConfigManager
 
-ACCENT = "dim #d37a58"
+ACCENT = "#B77D64"
 
 
 def draw_startpage(session, console=None):

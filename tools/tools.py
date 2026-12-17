@@ -9,7 +9,6 @@ This file shall build the tools list from spec sheet
 """
 """Momo's bash tool. On Windows it runs commands in PowerShell; elsewhere it uses /bin/sh."""
 
-import base64
 import html
 import platform
 import re
@@ -18,7 +17,13 @@ import subprocess
 import json
 from langchain_community.tools import DuckDuckGoSearchResults
 
+# for View Tool
+import base64
+import mimetypes
+
+
 from langchain_core.tools import tool
+from pathlib import Path
 from tools.context import ToolContext
 
 IS_WINDOWS = platform.system() == "Windows"
@@ -160,6 +165,8 @@ def get_system_tools(ctx: ToolContext):
 
             if error and not output:
                 return f"Error: {error}"
+            if output=="":
+                output = "No output generated"
             return f"Output:\n{output}\n\nErrors:\n{error}" if error else str(output)
         
         except Exception as e:
@@ -385,6 +392,27 @@ You should only use the edit tool to edit small sections at a time."""
             return f"Error fetching URL '{url}': {e}"
         except Exception as e:
             return f"Error processing URL '{url}': {e}"
+    
+    @tool
+    def View(filePath:str):
+        """view image files
+        Args:
+            filePath: (str type) file path of the image you want to see"""
+        try:
+            full_path = (ctx.project_root / filePath).resolve()
+            if not full_path.is_file():
+                raise FileNotFoundError(f"Image not found: {filePath}")
+        except Exception as e:
+            return f"Error occured: {e}"
+        
+        mime, _ = mimetypes.guess_type(str(full_path))
+        mime = mime or "image/png" # fallback for unknown extensions
+        b64 = base64.b64encode(full_path.read_bytes()).decode("utf-8")
+
+        return {
+            "type": "image_url",
+            "image_url": {"url": f"data:{mime};base64,{b64}"},
+        }
     
     return [Bash, Write, Read, Edit, Search, Fetch]
 
