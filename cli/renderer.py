@@ -21,7 +21,7 @@ from rich.text import Text
 from cli.events import Event
 from utils.config import ConfigManager
 
-MAX_RESULT_LINES = 5
+MAX_RESULT_LINES = 2
 MAX_ARG_CHARS    = 500
 
 BOOK_CLOTH = "#CC785C"
@@ -113,11 +113,7 @@ class Renderer:
     def _print_tool_header(self, e: Event) -> None:
         name     = e.payload.get("name", "?")
         args_str = self._format_args(name, e.payload.get("args") or {})
-        self.console.print(Text.assemble(
-            (" ⬤ ", "green"),
-            (name, "bold"),
-            (args_str, "dim"),
-        ))
+        self.console.print(f"[green] ⬤ [/] [bold]{name}[/] {args_str}")
 
     def _format_args(self, name: str, raw_args: dict) -> str:
         """Header text for a tool call. Add a branch for a tool that needs its own format."""
@@ -129,7 +125,7 @@ class Renderer:
             return f" $ cmd ~ {raw_args.get("command")[:(width-18)]}"
         
         if name=="Read":
-            return f" File {raw_args.get("filePath")} from {raw_args.get("start")} to {raw_args.get("end")}"
+            return f" File {raw_args.get("filePath")} from {raw_args.get("start","")} to {raw_args.get("end","")}"
 
         if name=="Write":
             return f" File {raw_args.get("filePath")}"
@@ -137,7 +133,7 @@ class Renderer:
         if name == "Edit":
             old_str = raw_args.get("old_str", "")
             new_str = raw_args.get("new_str", "")
-            return f"\n- {old_str}\n+ {new_str}"
+            return f"\n[dim red]- {old_str}[/]\n+ [dim green]{new_str}[/]"
 
         parts = [f"{k} {v}" for k, v in raw_args.items()]
         args_str = (" " + " ".join(parts)) if parts else ""

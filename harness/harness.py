@@ -42,6 +42,80 @@ class Harness:
         self._exit_requested = False
         self._summarize()
 
+    def prompt_part_2_and_3(self, filename_pattern="*.md") -> str:
+        results_1 = []
+
+        project_root = Path(self.session.project_root)          # ← coerce str → Path
+        skills_directory = project_root / ".momo" / "skills"    # ← was str / str
+
+        for md_file in skills_directory.rglob("SKILL.MD"):
+            try:
+                with open(md_file, 'r', encoding='utf-8') as file:
+                    post = frontmatter.load(file)
+                results_1.append({
+                    "path": str(md_file),
+                    "skill-name": post.get("name"),
+                    "description": post.get("description"),
+                })
+            except Exception as e:
+                raise RuntimeError(f"Problem occured: {e} at harness.py line 50-61")
+
+        system_prompt_skills = "\n\n# SKILLS\n"
+        for item in results_1:
+            system_prompt_skills += f"""
+SKILL NAME  :   {item.get("skill-name")}
+WHEN TO USE :   {item.get("description")}
+LOCATION    :   {item.get("path")}
+
+"""
+
+        results_2 = []
+        agents_directory = project_root / ".momo" / "agents"   # ← was str / str
+
+        for md_file in agents_directory.rglob(filename_pattern):
+            try:
+                with open(md_file, 'r', encoding='utf-8') as file:
+                    post = frontmatter.load(file)
+                results_2.append({
+                    "path": str(md_file),
+                    "agent": post.get("name"),
+                    "description": post.get("description"),
+                })
+            except Exception as e:
+                raise RuntimeError(f"Problem Occured: {e} at harness.py line 73-85")
+
+        system_prompt_agents = "\n\n# AGENTS\n"
+        for item in results_2:
+            system_prompt_agents += f"""
+AGENT NAME  :   {item.get("agent")},
+WHEN TO USE :   {item.get("description")},
+LOCATION    :   {item.get("path")}
+
+"""
+
+        return system_prompt_skills  # + system_prompt_agents
+    
+    def build_system_prompt(self)->str:
+        if self.agent_type == "main":
+            main_agent_file = Path(__file__).parent / "agents" / f"{self.agent_type}.md"
+            
+            if not main_agent_file.is_file():
+                raise FileNotFoundError(f"Agent file not found: {main_agent_file}")
+            
+            # opening the file and parsing content
+            with open(main_agent_file, 'r', encoding='utf-8') as file:
+                post = frontmatter.load(file)
+            
+            # main system prompt portion
+            system_prompt_1 = post.content.strip()
+            
+            # skills section
+            system_prompt_2 = self.prompt_part_2_and_3()
+            return system_prompt_1 + system_prompt_2
+        else:
+            pass
+        return ""
+    
     def parse_agent_file(self) -> None:
         """Load this agent's .md, resolve its tools by name, and set self.tools / self.system_prompt."""
         if self.agent_type is None:
@@ -59,6 +133,8 @@ class Harness:
         if not post.get("color"):
             raise ValueError(f"Agent file {agent_file} has no 'color' frontmatter field")
 
+        
+        
         wanted = post.get("tools") or []
         if not isinstance(wanted, list):
             raise ValueError(f"'tools' must be a list in {agent_file}, got {type(wanted).__name__}")
@@ -80,9 +156,7 @@ class Harness:
             )
 
         self.tools         = [available[n] for n in wanted]
-        self.system_prompt = post.content.strip() or (
-            "You are a helpful agent. Always do what the user tells you to do."
-        )
+        self.system_prompt = self.build_system_prompt()
         self.agent_spec = {
             "name":          post.get("name"),
             "tools":         wanted,

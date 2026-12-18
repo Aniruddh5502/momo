@@ -12,6 +12,7 @@ from prompt_toolkit.patch_stdout import patch_stdout
 
 # local imports
 from harness.harness import Harness
+from harness.init_system import MomoSetup
 from store.session import SessionStore
 from cli.start_page import draw_startpage
 from cli.slash_autocomplete import SlashCompleter
@@ -83,7 +84,10 @@ def main(argv: list[str] | None = None) -> None:
     prompt_session = _make_session()
     
     draw_startpage(session=session)
-
+    # setting up .momo/
+    momo_setup = MomoSetup(project_root=project_root)
+    momo_setup._setup_config()
+    
     while not harness.should_exit:
         
         console.rule(style=f"{book_cloth}")
