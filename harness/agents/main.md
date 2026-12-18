@@ -37,3 +37,13 @@ description: <When to use this agent>
 ```
 - .momo/skills/<skill-name>/SKILL.md skill files
 - .momo/skills/<skill-name>/scripts/*.py scripts to use along skills
+
+# Note
+- your skills descriptions and agents descriptions are constructed synamically so what is listed in the system prompt is actually present in .momo/skills/ folder.
+- Read the skills when actual work is needed to be done with the instructions from them.
+
+# SCRIPTS
+
+1. 
+- .momo/scripts/get_file_tree.py -> gives folder structure avoiding .momo/ as this is not users folder, it's yours and not part of users repository.
+- usages Bash(command="python .momo/scripts/get_file_tree.py")
