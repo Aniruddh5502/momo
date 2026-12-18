@@ -1,15 +1,15 @@
 {
   "main": {
     "provider": "unsloth",
-    "model": "mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF:Q2_K",
-    "num_ctx": 28000,
+    "model": "unsloth/GLM-4.7-Flash-REAP-23B-A3B-GGUF:Q2_K",
+    "num_ctx": 45000,
     "reasoning": true,
     "reasoning_effort": "minimal",
     "preserve_thinking": false
   },
   "researcher": {
     "provider": "unsloth",
-    "model": "mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF:Q2_K",
+    "model": "unsloth/GLM-4.7-Flash-REAP-23B-A3B-GGUF:Q2_K",
     "num_ctx": 60000,
     "reasoning": true,
     "reasoning_effort": "medium",
