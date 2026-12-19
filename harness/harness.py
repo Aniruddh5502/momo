@@ -92,8 +92,11 @@ WHEN TO USE :   {item.get("description")},
 LOCATION    :   {item.get("path")}
 
 """
-
-        return system_prompt_skills  # + system_prompt_agents
+        # reading .momo/momo.md file
+        momo_content = "\n\n# MOMO.md\n.momo/momo.md\n"
+        with open(project_root/".momo"/"momo.md", 'r', encoding='utf-8') as file:
+            momo_content = file.read()
+        return system_prompt_skills  + momo_content # + system_prompt_agents
     
     def build_system_prompt(self)->str:
         if self.agent_type == "main":

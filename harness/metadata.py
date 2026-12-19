@@ -16,14 +16,14 @@ class AIMessageProcessor():
         self.config = ConfigManager(agent_type=agent).get_config()
         
         provider = (self.config.get(agent) or {}).get("provider")
-        provider_list = ["unsloth"]
+        provider_list = ["unsloth", "openrouter"]
         
         if provider and provider not in provider_list:
             console.print(f"[dim]No metadata processor for provider={provider!r}[/]")
 
     def process_chunk(self, agent: str, chunk: AIMessageChunk) -> dict | None:
         provider = (self.config.get(agent) or {}).get("provider")
-        if provider == "unsloth":
+        if provider in ("unsloth", "openrouter"):
             return self._unsloth_chunk_processor(chunk)
         return None
 

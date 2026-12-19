@@ -9,6 +9,7 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.formatted_text import ANSI
 from prompt_toolkit.patch_stdout import patch_stdout
+from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 
 # local imports
 from harness.harness import Harness
@@ -47,7 +48,8 @@ def _make_session() -> PromptSession:
         return PromptSession(key_bindings=bindings, 
                              multiline=True,
                              completer=SlashCompleter(),
-                             complete_while_typing=True,)
+                             complete_while_typing=True,
+                             auto_suggest=AutoSuggestFromHistory(),)
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="momo")

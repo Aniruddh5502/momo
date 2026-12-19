@@ -1,8 +1,8 @@
 {
   "main": {
-    "provider": "unsloth",
-    "model": "unsloth/GLM-4.7-Flash-REAP-23B-A3B-GGUF:Q2_K",
-    "num_ctx": 45000,
+    "provider": "openrouter",
+    "model": "prime-intellect/intellect-4:free",
+    "num_ctx": 50000,
     "reasoning": true,
     "reasoning_effort": "minimal",
     "preserve_thinking": false
@@ -17,7 +17,7 @@
   },
   "data_analyst": {
     "provider": "unsloth",
-    "model": "mradermacher/Inkling-2-Mini-pi-adapted-abliterated-GGUF:Q2_K",
+    "model": "Nanbeige/Nanbeige4.3-3B-GGUF:Q8_0",
     "num_ctx": 60000,
     "reasoning": true,
     "reasoning_effort": "medium",

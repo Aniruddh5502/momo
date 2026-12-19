@@ -27,8 +27,8 @@ MAX_ARG_CHARS    = 500
 BOOK_CLOTH = "#CC785C"
 FOCUS      = "#61AAF2"
 ERROR_CLR  = "#BF4D43"
-
-
+DIM_RED    = "#C05757"
+DIM_GREEN  = "#28994A"
 class Renderer:
     def __init__(self, console: Console | None = None) -> None:
         self.console = console or Console()
@@ -90,7 +90,9 @@ class Renderer:
         
         num_ctx = config.get(e.agent).get("num_ctx")
         
-        self.console.print(f"[dim green] Context {context_fill/num_ctx * 100:.2f}%  cache hit {cache_read/input_tokens * 100:.2f}%[/]")
+        context_pct = (context_fill / num_ctx * 100) if num_ctx else 0.0
+        cache_pct = (cache_read / input_tokens * 100) if input_tokens else 0.0
+        self.console.print(f"[dim green] Context {context_pct:.2f}%  cache hit {cache_pct:.2f}%[/]")
         self.console.print("")
 
     def _on_compaction(self, e: Event, live: bool) -> None:
@@ -133,7 +135,7 @@ class Renderer:
         if name == "Edit":
             old_str = raw_args.get("old_str", "")
             new_str = raw_args.get("new_str", "")
-            return f"\n[dim red]- {old_str}[/]\n+ [dim green]{new_str}[/]"
+            return f"\n[{DIM_RED}]- {old_str}[/]\n+ [{DIM_GREEN}]{new_str}[/]"
 
         parts = [f"{k} {v}" for k, v in raw_args.items()]
         args_str = (" " + " ".join(parts)) if parts else ""

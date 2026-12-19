@@ -146,6 +146,15 @@ class ModelFactory():
                 }   
             )
             return self.clients[self.agent_name]
+        if self.provider == "openrouter":
+            self.clients[self.agent_name] = ChatOpenAI(
+                model           =       self.model,
+                base_url        =       self.base_url,
+                api_key         =       self.api_key,
+                temperature     =       1,
+                max_retries     =       3,
+            )
+            return self.clients[self.agent_name]
     
     def build(self, tools: list[BaseTool]|None=None) -> "Runnable": 
         llm = self.client()
