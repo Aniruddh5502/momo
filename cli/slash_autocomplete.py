@@ -35,7 +35,7 @@ def get_commands_list():
 
     commands = list(BASE_COMMANDS)
 
-    project_root = Path(__file__).parent.parent / "harness"
+    project_root = Path.cwd()
     skills_dir = project_root / "momo" / "skills"
 
     if skills_dir.exists():

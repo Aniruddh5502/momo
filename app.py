@@ -77,6 +77,10 @@ def main(argv: list[str] | None = None) -> None:
     else:
         session = store.create(args.agent, project_root)
 
+    # setting up .momo/
+    momo_setup = MomoSetup(project_root=project_root)
+    momo_setup._setup_config()
+    
     try:
         harness = Harness(session, store=store)
     except Exception as exc:
@@ -86,9 +90,6 @@ def main(argv: list[str] | None = None) -> None:
     prompt_session = _make_session()
     
     draw_startpage(session=session)
-    # setting up .momo/
-    momo_setup = MomoSetup(project_root=project_root)
-    momo_setup._setup_config()
     
     while not harness.should_exit:
         
