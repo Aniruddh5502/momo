@@ -1,11 +1,12 @@
 """
 This file handles the code to auto complete the input area slash command autocomplete
 """
+from pathlib import Path
 from prompt_toolkit.completion import Completer, Completion
+import frontmatter
 
 
-
-COMMANDS = [
+BASE_COMMANDS = [
     ("/agent",    "Switch agent: /agent <name>"),
     ("/btw",      "Side query (no context pollution)"),
     ("/clear",    "Clear conversation history"),
@@ -23,12 +24,40 @@ COMMANDS = [
     ("/tools",    "List the current agent's tools"),
 ]
 
+_commands_cache = None
+
+
+def get_commands_list():
+    """Return base commands + skill commands, built once and cached."""
+    global _commands_cache
+    if _commands_cache is not None:
+        return _commands_cache
+
+    commands = list(BASE_COMMANDS)
+
+    project_root = Path(__file__).parent.parent / "harness"
+    skills_dir = project_root / "momo" / "skills"
+
+    if skills_dir.exists():
+        for file in skills_dir.rglob("SKILL.md"):
+            with open(file, "r", encoding="utf-8") as f:
+                post = frontmatter.load(f)
+            name = post.get("name")
+            desc = post.get("description", "") or ""
+            if name:
+                commands.append((f"/skill-{name}", desc))
+
+    _commands_cache = commands
+    return commands
+
+
 class SlashCompleter(Completer):
     def get_completions(self, document, complete_event):
         text = document.text_before_cursor
         if not text.startswith("/") or " " in text:
             return
-        for cmd, desc in COMMANDS:
+
+        for cmd, desc in get_commands_list():
             if cmd.startswith(text.lower()):
                 yield Completion(
                     cmd,
@@ -36,3 +65,6 @@ class SlashCompleter(Completer):
                     display=cmd,
                     display_meta=desc,
                 )
+
+if __name__=="__main__":
+    result = get_commands_list()
