@@ -1,10 +1,10 @@
 {
   "main": {
     "provider": "openrouter",
-    "model": "prime-intellect/intellect-4:free",
+    "model": "~z-ai/glm-latest:free",
     "num_ctx": 50000,
     "reasoning": true,
-    "reasoning_effort": "minimal",
+    "reasoning_effort": "low",
     "preserve_thinking": false
   },
   "researcher": {
