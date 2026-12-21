@@ -29,7 +29,6 @@ Effort             [{book_cloth}]{effort}[/]
 Conext Length      [{book_cloth}]{num_ctx:,} Tokens[/]
 Provider           [{book_cloth}]{provider}[/]
 Session            [{book_cloth}]{session.id[:(width-40)]}...[/]
-
 [dim]/help for slash commands[/]
 """, 
                             title="Momobot", 
