@@ -1,7 +1,7 @@
 """Slash commands: one class, handlers mutate the Session (or call into Harness)."""
 from __future__ import annotations
 
-import time, shutil
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -70,7 +70,7 @@ def _help(session, args, ctx):
     ctx.renderer.info("")
     ctx.renderer.info("Commands:")
     for cmd in ctx.harness.registry.all():
-        ctx.renderer.info(f"    [{book_cloth}]/{cmd.command:<20}[/] [dim]{str(cmd.description)}[/]")
+        ctx.renderer.info(f"  [{book_cloth}]/{cmd.command:<10}[/] [dim]{str(cmd.description)}[/]")
     ctx.renderer.info("")
 
 
@@ -103,7 +103,7 @@ def _tools(session, args, ctx):
     ctx.renderer.info("")
     for t in ctx.harness.agent.tools:
         desc = (t.description or "").splitlines()[0] if t.description else ""
-        ctx.renderer.info(f"  [{book_cloth}]{t.name:<14}[/] [{cloud_light}]{desc}[/]")
+        ctx.renderer.info(f"  {t.name:<14} {desc}")
     ctx.renderer.info("")
 
 
@@ -122,7 +122,7 @@ def _status(session, args, ctx):
 
 def _agent(session, args, ctx):
     if not args:
-        ctx.renderer.info(f"[dim {book_cloth}]Current agent: {session.agent_type}[/]")
+        ctx.renderer.info(f"Current agent: {session.agent_type}")
         return
     ctx.harness.switch_agent(args)
 
@@ -134,18 +134,9 @@ def _sessions(session, args, ctx):
         return
     ctx.renderer.info("")
     for s in rows:
-        
         marker = "*" if s.id == session.id else " "
         when = time.strftime("%Y-%m-%d %H:%M", time.localtime(s.updated_at))
         title = (s.title or "(untitled)")[:40]
-        message_count = s.message_count
-        
-        width, height = shutil.get_terminal_size()
-        title_length = width-50
-        
-        # pruning title length shown in the ui
-        title = title if len(title)<title_length else title[:title_length]
-        
         ctx.renderer.info(
             f"[dim] {marker} {s.id:<14} {when:<17} {s.message_count:>3} msg[/][dim #f17746]  {title}[/]"
         )
@@ -237,6 +228,27 @@ def _compact(session, args, ctx):
         ctx.renderer.info("Nothing to compact (history too short).")
 
 
+def _subagents(session, args, ctx):
+    """List subagents from .momo/agents/ with the usage of each one's latest session."""
+    runner = ctx.harness.subagents
+    rows = runner.overview()
+    ctx.renderer.info("")
+    if not rows and not runner.problems:
+        ctx.renderer.info("  No subagents. Add a file to .momo/agents/ to define one.")
+    for row in rows:
+        u = row["usage"]
+        session_id = row["session_id"] or "none yet"
+        ctx.renderer.info(f"  [{row['color']}]▸ {row['name']}[/]  [dim]{row['description'][:70]}[/]")
+        ctx.renderer.info(f"    [dim]tools {', '.join(row['tools']) or '(none)'} · model {row['model_key']}[/]")
+        ctx.renderer.info(
+            f"    [dim]session {session_id} · {u['turns']} turns · "
+            f"{u['model_calls']} model calls · {u['input_tokens']} in / {u['output_tokens']} out tokens[/]"
+        )
+    for file_name, problem in runner.problems:
+        ctx.renderer.info(f"  [red]! {file_name} skipped: {problem}[/]")
+    ctx.renderer.info("")
+
+
 def register_builtin_commands(registry: CommandRegistry) -> None:
     registry.register(Command("help",    "List commands",                     {"handler": _help}))
     registry.register(Command("exit",    "Quit the REPL",                     {"handler": _exit}))
@@ -253,3 +265,4 @@ def register_builtin_commands(registry: CommandRegistry) -> None:
     registry.register(Command("title",   "Show or set title: /title [text]",  {"handler": _title}))
     registry.register(Command("save",    "Save the current session",          {"handler": _save}))
     registry.register(Command("config",  "Edit config.json interactively",    {"handler": _config}))
+    registry.register(Command("subagents", "List subagents and their session usage", {"handler": _subagents}))

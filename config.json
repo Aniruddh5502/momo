@@ -8,26 +8,27 @@
     "preserve_thinking": false
   },
   "researcher": {
-    "provider": "unsloth",
-    "model": "unsloth/GLM-4.7-Flash-REAP-23B-A3B-GGUF:Q2_K",
-    "num_ctx": 60000,
+    "provider": "openrouter",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "num_ctx": 50000,
     "reasoning": true,
     "reasoning_effort": "medium",
-    "preserve_thinking": true
+    "preserve_thinking": false
   },
   "data_analyst": {
-    "provider": "unsloth",
-    "model": "Nanbeige/Nanbeige4.3-3B-GGUF:Q8_0",
+    "provider": "openrouter",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "num_ctx": 60000,
     "reasoning": true,
     "reasoning_effort": "medium",
     "preserve_thinking": true
   },
   "harness": {
-    "cachec_hash_check_show": false,
+    "cachec_hash_check_show": true,
     "token_count_show": true,
-    "show_sime_taken_to_respond": false,
-    "bash_permission": true
+    "show_sime_taken_to_respond": true,
+    "bash_permission": true,
+    "subagent_max_depth": 2
   },
   "_options": {
     "provider": ["openrouter", "unsloth", "ollama"],
@@ -43,6 +44,7 @@
     "cachec_hash_check_show": "Include cache reads in the token usage line",
     "token_count_show": "Show a token usage line under each model call",
     "show_sime_taken_to_respond": "Show how long each response took",
-    "bash_permission": "true: run Bash commands without asking. false: ask before each one"
+    "bash_permission": "true: run Bash commands without asking. false: ask before each one",
+    "subagent_max_depth": "Subagent nesting: 1 = subagents cannot call subagents, 2 = one level of subagent calls (0 disables subagents)"
   }
 }

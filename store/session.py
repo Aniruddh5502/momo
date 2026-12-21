@@ -34,6 +34,8 @@ class Session:
     title: str | None = None
     created_at: float = 0.0
     updated_at: float = 0.0
+    # running totals over every turn of this session (filled by subagent sessions)
+    usage: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return {
@@ -44,6 +46,7 @@ class Session:
             "title": self.title,
             "created_at": self.created_at,
             "updated_at": self.updated_at,
+            "usage": self.usage,
             "messages": messages_to_dict(self.messages),
         }
 
@@ -57,6 +60,7 @@ class Session:
             title=data.get("title"),
             created_at=data.get("created_at", 0.0),
             updated_at=data.get("updated_at", 0.0),
+            usage=data.get("usage") or {},
         )
 
 
@@ -120,6 +124,7 @@ class SessionStore:
                     "created_at": session.created_at,
                     "updated_at": session.updated_at,
                     "message_count": len(session.messages),
+                    "usage": session.usage,
                 },
                 indent=2,
                 ensure_ascii=False,

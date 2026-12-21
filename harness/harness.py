@@ -9,10 +9,12 @@ from cli.errors import format_error
 from cli.events import EventType
 from cli.renderer import Renderer
 from harness.agent import Agent
+from harness.subagents import CATEGORY_TOOLS, SubagentRunner
 from model.model import ModelFactory
 from store.session import Session, SessionStore
 from utils.config import ConfigManager
 from tools.context import ToolContext
+from tools.subagent_tool import TOOL_NAME
 from tools.tools import get_system_tools
 
 class Harness:
@@ -23,12 +25,13 @@ class Harness:
         store: SessionStore | None = None,
         renderer: Renderer | None = None,
         animation: ThinkingAnimation | None = None,
-        agent_type: str | None = None
+        agent_type: str | None = None,
+        subagent_store: SessionStore | None = None,
     ) -> None:
         self.store      = store or SessionStore()
         self.session    = session
         self.renderer   = renderer or Renderer()
-        self.animation  = animation or ThinkingAnimation(message="Thinking")
+        self.animation  = animation or ThinkingAnimation()
         self.registry   = CommandRegistry()
         self.agent_type = agent_type
         self.tools: list = []
@@ -36,12 +39,23 @@ class Harness:
         self.agent_spec: dict = {}
         self.config_mngr = ConfigManager()
         self.config      =  self.config_mngr.get_config()
-        
+
+        # subagents: definitions come from .momo/agents/, their events are drawn live
+        self.subagents = SubagentRunner(
+            project_root=lambda: Path(self.session.project_root),
+            confirm=self.confirm_command,
+            on_event=self._render_subagent_event,
+            on_progress=self.animation.add_tokens,
+            store=subagent_store,
+        )
+
         register_builtin_commands(self.registry)
 
         self.agent = self._build_agent(session.agent_type)   # raises on bad agent_type
         self._exit_requested = False
         self._summarize()
+        for file_name, problem in self.subagents.problems:
+            self.renderer.info(f"! subagent file {file_name} skipped: {problem}")
 
     def prompt_part_2_and_3(self, filename_pattern="*.md") -> str:
         results_1 = []
@@ -143,14 +157,26 @@ LOCATION    :   {item.get("path")}
         if not isinstance(wanted, list):
             raise ValueError(f"'tools' must be a list in {agent_file}, got {type(wanted).__name__}")
 
+        categories = post.get("tool_categories") or []
+        if not isinstance(categories, list):
+            raise ValueError(f"'tool_categories' must be a list in {agent_file}")
+        for category in categories:
+            if category not in CATEGORY_TOOLS:
+                raise ValueError(f"unknown tool category {category!r} in {agent_file}")
+            wanted = list(wanted) + [n for n in CATEGORY_TOOLS[category] if n not in wanted]
+
         # build ToolContext — tools need project_root, and Bash needs confirm for risky commands
         ctx = ToolContext(
             project_root=Path(self.session.project_root),
             confirm=self.confirm_command,
         )
 
-        # get_system_tools(ctx) returns [Bash, Write, Read, Edit] — a LIST of @tool objects
+        # get_system_tools(ctx) returns [Bash, Write, Read, Edit, Search, Fetch] — a LIST of @tool objects
         available = {t.name: t for t in get_system_tools(ctx)}
+        # harness-level tools: the Subagent tool, bound to this session's runner
+        self.subagents.refresh()
+        available[TOOL_NAME] = self.subagents.subagent_tool()
+        self._sync_agent_styles()
 
         missing = [n for n in wanted if n not in available]
         if missing:
@@ -281,6 +307,17 @@ LOCATION    :   {item.get("path")}
                 f"Session {self.session.id} · agent={self.session.agent_type} · {n} messages{tail}"
             )
 # ============================================================
+    def _sync_agent_styles(self) -> None:
+        """Give the renderer each subagent's color (from its .md file)."""
+        self.renderer.agent_styles = {name: spec.color for name, spec in self.subagents.specs.items()}
+
+    def _render_subagent_event(self, event) -> None:
+        """Draw one event from a running subagent, using the same spinner handling as a main turn."""
+        self.animation.stop()
+        self.renderer.render(event, live=True)
+        if event.type != EventType.TURN_END:
+            self.animation.start()
+
     def _build_agent(self, agent_type: str) -> Agent:
         self.agent_type = agent_type
         self.parse_agent_file()

@@ -66,16 +66,16 @@ class ThinkingAnimation:
         self.frames = UNICODE_FRAMES
 
         self.actions = [
-            "Doodling",
-            "Thinking",
-            "Unfolding",
-            "Discombulating",
-            "Reconstructing",
-            "Doomscrolling",
-            "Killing it",
-            "Pondering",
-            "Brewing",
-            "Digging",
+            "Doodling Inkjets",
+            "Thinking Machines",
+            "Unfolding Something",
+            "Dismanteling Myself",
+            "Reconstructing This",
+            "Doomscrolling Insta",
+            "Killing the only braincell",
+            "Pondering in the Pond",
+            "Brewing my Latte",
+            "Digging the Boring Machine",
         ]
         self.action = message or random.choice(self.actions)
 

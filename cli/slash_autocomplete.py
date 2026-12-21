@@ -22,6 +22,7 @@ BASE_COMMANDS = [
     ("/status",   "Show agent config"),
     ("/title",    "Show or set title: /title"),
     ("/tools",    "List the current agent's tools"),
+    ("/subagents","List the subagents present"),
 ]
 
 _commands_cache = None

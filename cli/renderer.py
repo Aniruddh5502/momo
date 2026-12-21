@@ -3,6 +3,11 @@
 Live mode skips the USER_MESSAGE echo (the user just typed it at the prompt);
 replay prints it, so a resumed session reads the same as the original.
 
+Subagent output: every event carries the name of the agent that produced it.
+When that name is in `agent_styles` (filled from each subagent's .md file), every
+line of that event is printed in the subagent's own color. The main agent keeps
+its usual colors.
+
 The `harness` block in config.json controls what extra detail is shown:
   - token_count_show            -> USAGE line under each model call
   - cachec_hash_check_show      -> include cache_read in that line
@@ -29,9 +34,16 @@ FOCUS      = "#61AAF2"
 ERROR_CLR  = "#BF4D43"
 DIM_RED    = "#C05757"
 DIM_GREEN  = "#28994A"
+
+
 class Renderer:
     def __init__(self, console: Console | None = None) -> None:
         self.console = console or Console()
+
+        # subagent name -> Rich style string (its "color" frontmatter, e.g. "dim #ec4b4b")
+        self.agent_styles: dict[str, str] = {}
+        # style of the event being rendered right now; None for the main agent
+        self._style: str | None = None
 
         # harness display flags; refreshed by refresh_flags() after /config saves
         self.refresh_flags()
@@ -46,9 +58,13 @@ class Renderer:
 
     # ------------------------------------------------------------------ public API
     def render(self, event: Event, live: bool = True) -> None:
-        handler = getattr(self, f"_on_{event.type.value}", None)
-        if handler is not None:
-            handler(event, live)
+        self._style = self.agent_styles.get(event.agent)
+        try:
+            handler = getattr(self, f"_on_{event.type.value}", None)
+            if handler is not None:
+                handler(event, live)
+        finally:
+            self._style = None
 
     def render_replay(self, events: Iterable[Event]) -> None:
         for event in events:
@@ -66,6 +82,17 @@ class Renderer:
         for line in lines[1:]:
             self.console.print(f"  [dim]{line}[/]", highlight=False)
 
+    # ------------------------------------------------------------------ printing
+    def _say(self, renderable="", **kwargs) -> None:
+        """console.print, in the subagent's color when the current event came from a subagent."""
+        if self._style and "style" not in kwargs:
+            kwargs["style"] = self._style
+        self.console.print(renderable, **kwargs)
+
+    def _pick(self, default: str) -> str:
+        """The subagent's color if one is active, otherwise the main agent's default."""
+        return self._style or default
+
     # ------------------------------------------------------------------ handlers
     def _on_user_message(self, e: Event, live: bool) -> None:
         if live:
@@ -74,14 +101,18 @@ class Renderer:
         self.console.rule(style=BOOK_CLOTH)
         self.console.print(Text.assemble(("⟩ ", "bold cyan"), e.payload.get("text", "")))
         self.console.rule(style=BOOK_CLOTH)
-        self.console.print("")
+
+    def _on_subagent_start(self, e: Event, live: bool) -> None:
+        mode = "new session" if e.payload.get("new_session") else "continued session"
+        self._say(Text(f"▸ {e.payload.get('name', e.agent)} · {mode} {e.payload.get('session_id', '')}",
+                       style=self._pick("bold")))
 
     def _on_assistant_text(self, e: Event, live: bool) -> None:
-        self.console.print("\n⬤ ", end="")
-        self.console.print(Markdown(e.payload.get("text", "")))
+        self._say("\n⬤ ", end="")
+        self._say(Markdown(e.payload.get("text", ""), style=self._style or "none"))
 
     def _on_assistant_think(self, e: Event, live: bool) -> None:
-        self.console.print(Text(e.payload.get("text", ""), style="dim"))
+        self._say(Text(e.payload.get("text", ""), style=self._pick("dim")))
 
     def _on_tool_call(self, e: Event, live: bool) -> None:
         self._print_tool_header(e)
@@ -94,58 +125,71 @@ class Renderer:
         cache_read = p.get("cache_read",0)
         context_fill = p.get("total_tokens",0)
         input_tokens = p.get("input_tokens",0)
-        
-        from utils.config import ConfigManager
-        config_manager = ConfigManager()
-        config = config_manager.get_config()
-        
-        num_ctx = config.get(e.agent).get("num_ctx")
-        
+
+        # num_ctx travels with the event (subagents have their own model section);
+        # the config lookup is the fallback for events that do not carry it
+        num_ctx = p.get("num_ctx") or (ConfigManager().get_config().get(e.agent) or {}).get("num_ctx")
+
         context_pct = (context_fill / num_ctx * 100) if num_ctx else 0.0
         cache_pct = (cache_read / input_tokens * 100) if input_tokens else 0.0
-        self.console.print(f"[dim green] Context {context_pct:.2f}%  cache hit {cache_pct:.2f}%[/]")
-        self.console.print("")
-
-    def _on_compaction(self, e: Event, live: bool) -> None:
-        self.console.print()
-        self.console.print(Rule("[context compacted]", style="magenta"))
-        self.console.print()
+        self._say(f"[{self._pick('dim green')}] Context {context_pct:.2f}%  cache hit {cache_pct:.2f}%[/]")
 
     def _on_error(self, e: Event, live: bool) -> None:
-        style = "yellow" if e.payload.get("recoverable") else "bold red"
-        self.console.print(Text(f"! {e.payload.get('message', 'error')}", style=style))
+        style = self._style or ("yellow" if e.payload.get("recoverable") else "bold red")
+        self._say(Text(f"! {e.payload.get('message', 'error')}", style=style))
 
     def _on_turn_end(self, e: Event, live: bool) -> None:
         if self.show_time and self._turn_start:
             dt = time.time() - self._turn_start
-            self.console.print(Text(f"  ({dt:.2f}s)", style="dim"))
+            self._say(Text(f"  ({dt:.2f}s)", style=self._pick("dim")))
         self._turn_start = 0.0
-        self.console.print()
+
+    def _on_compaction(self, e: Event, live: bool) -> None:
+        before = e.payload.get("tokens_before")
+        after  = e.payload.get("tokens_after")
+        if before is not None and after is not None:
+            label = "[context compacted: " + str(before) + " -> " + str(after) + " tokens]"
+        else:
+            label = "[context compacted]"
+        self._say()
+        self._say(Rule(label, style=self._pick("magenta")))
+        self._say()
 
     # ------------------------------------------------------------------ tool call helpers
     def _print_tool_header(self, e: Event) -> None:
         name     = e.payload.get("name", "?")
         args_str = self._format_args(name, e.payload.get("args") or {})
-        self.console.print(f"[green] ⬤ [/] [bold]{name}[/] {args_str}")
+        if self._style:
+            # one color for the whole line: inline color tags would override the subagent's color
+            self._say(f"[{self._style}] ⬤ {name}[/] {args_str}")
+        else:
+            self._say(f"[green] ⬤ [/] [bold]{name}[/] {args_str}")
 
     def _format_args(self, name: str, raw_args: dict) -> str:
         """Header text for a tool call. Add a branch for a tool that needs its own format."""
         if name=="add":
             return f" {raw_args.get("a","?")} + {raw_args.get("b","?")}"
-        
+
         if name=="Bash":
             width, _ = shutil.get_terminal_size()
             return f" $ cmd ~ {raw_args.get("command")[:(width-18)]}"
-        
+
         if name=="Read":
             return f" File {raw_args.get("filePath")} from {raw_args.get("start","")} to {raw_args.get("end","")}"
 
         if name=="Write":
             return f" File {raw_args.get("filePath")}"
-        
+
+        if name == "Subagent":
+            mode = "new session" if raw_args.get("new_session") else "continue session"
+            prompt = str(raw_args.get("prompt", ""))
+            return f" {raw_args.get('agent', '?')} ({mode}) {prompt[:MAX_ARG_CHARS]}"
+
         if name == "Edit":
             old_str = raw_args.get("old_str", "")
             new_str = raw_args.get("new_str", "")
+            if self._style:
+                return f"\n- {old_str}\n+ {new_str}"
             return f"\n[{DIM_RED}]- {old_str}[/]\n+ [{DIM_GREEN}]{new_str}[/]"
 
         parts = [f"{k} {v}" for k, v in raw_args.items()]
@@ -155,26 +199,13 @@ class Renderer:
         return args_str
 
     def _print_tool_output(self, e: Event) -> None:
-        style = "red" if e.payload.get("is_error") else "dim"
+        style = self._style or ("red" if e.payload.get("is_error") else "dim")
         lines = (e.payload.get("content").strip() or "").splitlines() or ["(no output)"]
         shown = lines[:MAX_RESULT_LINES]
         for i, line in enumerate(shown):
             prefix = " L " if i == 0 else "   "
-            self.console.print(Text(prefix + line, style=style),
-                               overflow="ellipsis", no_wrap=False)
+            self._say(Text(prefix + line, style=style), overflow="ellipsis", no_wrap=False)
         hidden = len(lines) - len(shown)
         if hidden > 0 or e.payload.get("truncated"):
             extra = f"… +{hidden} lines" if hidden > 0 else "… output truncated"
-            self.console.print(Text("    " + extra, style=style))
-        self.console.print("")
-
-    def _on_compaction(self, e: Event, live: bool) -> None:
-        before = e.payload.get("tokens_before")
-        after  = e.payload.get("tokens_after")
-        if before is not None and after is not None:
-            label = "[context compacted: " + str(before) + " -> " + str(after) + " tokens]"
-        else:
-            label = "[context compacted]"
-        self.console.print()
-        self.console.print(Rule(label, style="magenta"))
-        self.console.print()
+            self._say(Text("    " + extra, style=style))

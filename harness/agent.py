@@ -59,8 +59,12 @@ class Agent:
         system_prompt: str = "",
         tools: list[BaseTool] = tools,
         on_progress: "Callable[[int], None] | None" = None,
+        config_key: str | None = None,
     ):
-        self.agent = agent_type
+        self.agent = agent_type                       # label on every event this agent emits
+        # section of config.json that holds this agent's model settings; a subagent
+        # labelled "data-analyst" may use the "data_analyst" section
+        self.model_key = config_key or agent_type
         self.config_manager = config_manager
         self.tools = tools
 
@@ -76,10 +80,10 @@ class Agent:
         self.model_factory          = model_factory
         self.model                  = model_factory.build(tools=self.tools)
         self.system_prompt          = system_prompt
-        self.ai_message_processor   = AIMessageProcessor(agent=self.agent)
+        self.ai_message_processor   = AIMessageProcessor(agent=self.model_key)
 
         # compaction setup
-        self.agent_cfg = self.config.get(self.agent) or {}
+        self.agent_cfg = self.config.get(self.model_key) or {}
         self.num_ctx = int(self.agent_cfg.get("num_ctx") or 8192)
         self.compaction_threshold = 0.75
         self.keep_recent = 4
@@ -164,7 +168,7 @@ class Agent:
                         self.on_progress(1) # updating the counter
 
                 # metadata can arrive on any chunk (usually the last); keep the newest
-                meta = self.ai_message_processor.process_chunk(agent=self.agent, chunk=chunk)
+                meta = self.ai_message_processor.process_chunk(agent=self.model_key, chunk=chunk)
                 if meta is None:
                     continue
                 self.input_tokens  = meta["input_tokens"]
@@ -418,6 +422,7 @@ class Agent:
                             "output_tokens": self.output_tokens,
                             "cache_read":    self.cache_tokens,
                             "total_tokens":  self.total_tokens,
+                            "num_ctx":       self.num_ctx,
                         },
                         agent=agent, node=node, ts=ts)
 
