@@ -52,6 +52,34 @@ python -m test.demo
 python -m utils.config
 ```
 
+### Settings menu (`/config`)
+
+`/config` (or `python -m utils.config`) opens a keyboard-only settings screen built from `config.json` at every open. Nothing in the menu is hard-coded, so adding or removing a section or key in `config.json` changes the menu by itself.
+
+| Key | Action |
+|---|---|
+| ↑ / ↓, PageUp / PageDown, Home / End | move |
+| Enter | toggle a true/false value, take the next choice, or open the inline editor |
+| ← / → | previous / next choice (flips a toggle) |
+| type | filter by setting name or description |
+| Esc | clear the filter, or close the menu when no filter is set |
+| Ctrl+C | close |
+
+While editing: Enter saves, Esc cancels, ← → Home End move the cursor. Every change is written to `config.json` immediately, and the agent is rebuilt with the new values.
+
+How `config.json` maps to the menu:
+- each top-level object (`main`, `researcher`, `harness`, ...) is a group; each key inside it is a setting
+- the editor depends on the value type: `true/false` toggles, numbers and text use an inline editor, lists/objects/null use a JSON editor
+- top-level keys with plain values are listed under `general`
+- keys starting with `_` are metadata, never shown as groups:
+
+```json
+"_options":      { "provider": ["openrouter", "unsloth", "ollama"] },
+"_descriptions": { "num_ctx": "Context window size in tokens" }
+```
+
+`_options` makes a key a choice (Enter/arrows cycle through the list). `_descriptions` adds a help line under the menu. Each can use the plain key (applies to every section that has it) or `section.key` (applies to one setting only).
+
 ## Todo
 - [x] Model class with agent config
 - [x] Config class done. Now updatable within the harness using slash commands(cli entrypoint slash command needs to call ConfigManager().config_manager())

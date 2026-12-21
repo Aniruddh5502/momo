@@ -8,6 +8,8 @@ from typing import TYPE_CHECKING, Callable
 
 from langchain_core.messages import HumanMessage
 
+from cli.errors import format_error
+
 if TYPE_CHECKING:
     from cli.animation import ThinkingAnimation
     from cli.renderer import Renderer
@@ -91,7 +93,8 @@ def _btw(session, args, ctx):
     try:
         reply = llm.invoke([HumanMessage(content=args)])
     except Exception as e:
-        ctx.renderer.info(f"btw failed: {type(e).__name__}: {e}")
+        ctx.renderer.error(format_error(e))
+        return
         return
     text = reply.content if isinstance(reply.content, str) else str(reply.content)
     ctx.renderer.info(text)
@@ -188,14 +191,21 @@ def _session(session, args, ctx):
     ctx.renderer.info("")
 
 def _config(session, args, ctx):
-    """Open the interactive config editor, then rebuild the agent to pick up changes."""
+    """Open the keyboard settings menu. Saved changes are applied to the running harness."""
+    manager = ctx.harness.agent.config_manager
     try:
-        ctx.harness.agent.config_manager.manage_config()
+        changed = manager.manage_config()
     except (KeyboardInterrupt, SystemExit):
-        pass
+        changed = False
 
-    # config.json may have changed; rebuild so the next turn uses the new values.
-    ctx.harness.rebuild_agent()
+    if not changed:
+        return
+
+    # the menu saved config.json: refresh every copy the running harness keeps
+    ctx.harness.config = manager.get_config()      # bash_permission is read from here
+    ctx.renderer.refresh_flags()                   # token / timing display switches
+    ctx.renderer.info("[dim]Settings saved to config.json[/]")
+    ctx.harness.rebuild_agent()                    # next turn uses the new provider/model/ctx
 
 def _compact(session, args, ctx):
     if not session.messages:
@@ -234,4 +244,3 @@ def register_builtin_commands(registry: CommandRegistry) -> None:
     registry.register(Command("title",   "Show or set title: /title [text]",  {"handler": _title}))
     registry.register(Command("save",    "Save the current session",          {"handler": _save}))
     registry.register(Command("config",  "Edit config.json interactively",    {"handler": _config}))
-    

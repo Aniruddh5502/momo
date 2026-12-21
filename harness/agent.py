@@ -153,7 +153,7 @@ class Agent:
             # Before the model call I am adding this so I don't hit
             # openrouter rate limit 20 RPM
             # ======================================================
-            time.sleep(3.1)
+            time.sleep(3.5121231)
 
             for chunk in self.model.stream([system_prompt] + list(state["messages"])):
                 merged = chunk if merged is None else merged + chunk

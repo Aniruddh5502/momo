@@ -1,7 +1,7 @@
 {
   "main": {
     "provider": "openrouter",
-    "model": "~z-ai/glm-latest:free",
+    "model": "nvidia/nemotron-3.5-super-vl:free",
     "num_ctx": 50000,
     "reasoning": true,
     "reasoning_effort": "low",
@@ -28,5 +28,21 @@
     "token_count_show": true,
     "show_sime_taken_to_respond": false,
     "bash_permission": true
+  },
+  "_options": {
+    "provider": ["openrouter", "unsloth", "ollama"],
+    "reasoning_effort": ["low", "medium", "high"]
+  },
+  "_descriptions": {
+    "provider": "Backend that serves the model. Sets the base URL and the API key variable",
+    "model": "Model id exactly as the provider names it",
+    "num_ctx": "Context window size in tokens",
+    "reasoning": "Let the model think before it answers",
+    "reasoning_effort": "How much the model thinks when reasoning is on",
+    "preserve_thinking": "Send earlier reasoning back to the model on later turns",
+    "cachec_hash_check_show": "Include cache reads in the token usage line",
+    "token_count_show": "Show a token usage line under each model call",
+    "show_sime_taken_to_respond": "Show how long each response took",
+    "bash_permission": "true: run Bash commands without asking. false: ask before each one"
   }
 }

@@ -33,13 +33,16 @@ class Renderer:
     def __init__(self, console: Console | None = None) -> None:
         self.console = console or Console()
 
-        # harness flags — read once; they don't change during a session
+        # harness display flags; refreshed by refresh_flags() after /config saves
+        self.refresh_flags()
+
+        self._turn_start: float = 0.0
+
+    def refresh_flags(self) -> None:
         cfg = ConfigManager().get_config().get("harness", {})
         self.show_tokens  = bool(cfg.get("token_count_show", False))
         self.show_cache   = bool(cfg.get("cachec_hash_check_show", False))
         self.show_time    = bool(cfg.get("show_sime_taken_to_respond", False))
-
-        self._turn_start: float = 0.0
 
     # ------------------------------------------------------------------ public API
     def render(self, event: Event, live: bool = True) -> None:
@@ -54,6 +57,14 @@ class Renderer:
     def info(self, text: str) -> None:
         """Non-persisted notices (slash-command output, hints)."""
         self.console.print(text)
+
+    def error(self, lines: list[str]) -> None:
+        """A failed turn: a red headline, then short dim detail lines."""
+        if not lines:
+            return
+        self.console.print(f"[bold #BF4D43]✖ {lines[0]}[/]")
+        for line in lines[1:]:
+            self.console.print(f"  [dim]{line}[/]", highlight=False)
 
     # ------------------------------------------------------------------ handlers
     def _on_user_message(self, e: Event, live: bool) -> None:

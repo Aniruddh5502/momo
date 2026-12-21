@@ -5,6 +5,7 @@ from pathlib import Path
 
 from cli.animation import ThinkingAnimation
 from cli.commands import CommandContext, CommandRegistry, register_builtin_commands
+from cli.errors import format_error
 from cli.events import EventType
 from cli.renderer import Renderer
 from harness.agent import Agent
@@ -257,9 +258,11 @@ LOCATION    :   {item.get("path")}
                 if event.type != EventType.TURN_END:
                     self.animation.start()
         except KeyboardInterrupt:
+            self.animation.stop()          # clear the spinner line before printing
             self.renderer.info("! turn interrupted")
         except Exception as exc:
-            self.renderer.info(f"! {type(exc).__name__}: {exc}")
+            self.animation.stop()          # clear the spinner line before printing
+            self.renderer.error(format_error(exc))
         finally:
             self.animation.stop()
 
