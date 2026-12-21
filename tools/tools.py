@@ -234,7 +234,7 @@ You should only use the edit tool to edit small sections at a time."""
                 return f"Error: File {filePath} not found."
             if not full_path.is_file():
                 return f"Error: {filePath} is not a file."
-            if full_path.suffix.lower() not in [".md", ".txt", ".py", ".cpp", ".c", ".html", ".css", ".js"]:
+            if full_path.suffix.lower() not in [".md", ".txt", ".py", ".cpp", ".c", ".html", ".css", ".js", ".tex", ".bib"]:
                 return f"""Error: You are not allowed to read {full_path.suffixes} file(file).
             You should use python scripts to analyze the metadata of these files."""
 
