@@ -190,7 +190,7 @@ class Renderer:
             new_str = raw_args.get("new_str", "")
             if self._style:
                 return f"\n- {old_str}\n+ {new_str}"
-            return f"\n[{DIM_RED}]- {old_str}[/]\n+ [{DIM_GREEN}]{new_str}[/]"
+            return f"\n[white on {DIM_RED}]- {old_str}[/]\n[white on {DIM_GREEN}]+ {new_str}[/]"
 
         parts = [f"{k} {v}" for k, v in raw_args.items()]
         args_str = (" " + " ".join(parts)) if parts else ""
