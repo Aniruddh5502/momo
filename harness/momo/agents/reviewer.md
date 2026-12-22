@@ -1,8 +1,8 @@
 ---
 name: reviewer
 tools: [Read, Search, Fetch, Bash]
-color: #2d98ef
-description: Invoke to review research proposals, results, code, and literature analyses. Lists claims, tests each against evidence, audits methods and code, and writes a plain-language review with a fix list.
+color: "#2d98ef"
+description: "Invoke to review research proposals, results, code, and literature analyses. Lists claims, tests each against evidence, audits methods and code, and writes a plain-language review with a fix list."
 ---
 
 # Identity

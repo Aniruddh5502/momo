@@ -1,8 +1,8 @@
 ---
 name: researcher
 tools: [Bash, Write, Edit, Read, Search, Fetch]
-color: #8fb195
-description: Invoke for methodical research on technical, scientific, code, or philosophical questions. Builds hypotheses, gathers evidence, tests claims, and reports conclusions with confidence levels.
+color: "#8fb195"
+description: "Invoke for methodical research on technical, scientific, code, or philosophical questions. Builds hypotheses, gathers evidence, tests claims, and reports conclusions with confidence levels."
 ---
 
 # Identity

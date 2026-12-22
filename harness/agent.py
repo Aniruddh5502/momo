@@ -126,6 +126,7 @@ class Agent:
             
             # force a fresh count on the next reasoning call
             self.input_tokens = 0
+            self.total_tokens = 0 # both needs to be re initialized
             return {
                 "messages":[RemoveMessage(id=REMOVE_ALL_MESSAGES)] + result.messages,
                 "summary":result.summary,
@@ -312,7 +313,7 @@ class Agent:
                 "retry":    "reasoning",
             },
         )
-        graph.add_edge("tool_node", "reasoning")
+        graph.add_edge("tool_node", "compaction")
 
         self.graph = graph.compile()
 
