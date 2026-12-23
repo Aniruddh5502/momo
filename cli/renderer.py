@@ -104,8 +104,7 @@ class Renderer:
 
     def _on_subagent_start(self, e: Event, live: bool) -> None:
         mode = "new session" if e.payload.get("new_session") else "continued session"
-        self._say(Text(f"▸ {e.payload.get('name', e.agent)} · {mode} {e.payload.get('session_id', '')}",
-                       style=self._pick("bold")))
+        self._say(Text(f"⏩ {e.payload.get('name', e.agent)} · {mode} {e.payload.get('session_id', '')}", style=self._pick("bold")))
 
     def _on_assistant_text(self, e: Event, live: bool) -> None:
         self._say("\n⬤ ", end="")
@@ -132,7 +131,7 @@ class Renderer:
 
         context_pct = (context_fill / num_ctx * 100) if num_ctx else 0.0
         cache_pct = (cache_read / input_tokens * 100) if input_tokens else 0.0
-        self._say(f"[{self._pick('dim green')}] Context {context_pct:.2f}%  cache hit {cache_pct:.2f}%[/]")
+        self._say(f"[{self._pick('dim')}] context {context_pct:.0f}%  cache {cache_pct:.0f}%[/]")
 
     def _on_error(self, e: Event, live: bool) -> None:
         style = self._style or ("yellow" if e.payload.get("recoverable") else "bold red")
@@ -141,7 +140,7 @@ class Renderer:
     def _on_turn_end(self, e: Event, live: bool) -> None:
         if self.show_time and self._turn_start:
             dt = time.time() - self._turn_start
-            self._say(Text(f"  ({dt:.2f}s)", style=self._pick("dim")))
+            self._say(Text(f" worked for {dt:.0f}s", style=self._pick("dim")))
         self._turn_start = 0.0
 
     def _on_compaction(self, e: Event, live: bool) -> None:
@@ -151,9 +150,7 @@ class Renderer:
             label = "[context compacted: " + str(before) + " -> " + str(after) + " tokens]"
         else:
             label = "[context compacted]"
-        self._say()
-        self._say(Rule(label, style=self._pick("magenta")))
-        self._say()
+        self._say(Rule(label, style=self._pick("dim")))
 
     # ------------------------------------------------------------------ tool call helpers
     def _print_tool_header(self, e: Event) -> None:
