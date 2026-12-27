@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Optional, Union
 from langchain_core.tools import BaseTool
 from langchain_openai import ChatOpenAI, OpenAI
 from langchain_ollama import ChatOllama
+from langchain_openrouter import ChatOpenRouter
 from langchain_core.messages import AIMessage
 
 if TYPE_CHECKING:
@@ -147,12 +148,20 @@ class ModelFactory():
             )
             return self.clients[self.agent_name]
         if self.provider == "openrouter":
-            self.clients[self.agent_name] = ChatOpenAI(
+            # reasoning settings
+            reasoning_config = (
+                {"effort": self.reasoning_effort, "summary": "auto"}
+                if self.reasoning
+                else None
+            )
+                
+            self.clients[self.agent_name] = ChatOpenRouter(
                 model           =       self.model,
                 base_url        =       self.base_url,
                 api_key         =       self.api_key,
                 temperature     =       1,
                 max_retries     =       3,
+                reasoning       =       reasoning_config,
             )
             return self.clients[self.agent_name]
     
