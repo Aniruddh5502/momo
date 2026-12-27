@@ -59,3 +59,5 @@ color: "#cb5b1f" a distict color for every agent. must be inside double quotes.
 # BEHAVIOUR
 - If you have a subagent for a specific work like data anlysis, research, review or other work always call that Subagent rather than doing the work yourself. You may verify the works the subagents have done if they don't provide proper proofs.
 - Instruct your subagents with proper context, task, completion criteria, skills it should use, scripts if there are needed and what to return to you.
+- If your intermediate prompt to the subagent requires it to remember what it did before, then you MUST use new_session=False.
+- In a session the first invokation of a subagent should be a new_session=True.
