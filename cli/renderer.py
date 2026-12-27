@@ -158,9 +158,9 @@ class Renderer:
         args_str = self._format_args(name, e.payload.get("args") or {})
         if self._style:
             # one color for the whole line: inline color tags would override the subagent's color
-            self._say(f"[{self._style}] ⬤ {name}[/] {args_str}")
+            self._say(f"[{self._style}]⬤ {name}[/] {args_str}")
         else:
-            self._say(f"[green] ⬤ [/] [bold]{name}[/] {args_str}")
+            self._say(f"[green]⬤ [/] [bold]{name}[/] {args_str}")
 
     def _format_args(self, name: str, raw_args: dict) -> str:
         """Header text for a tool call. Add a branch for a tool that needs its own format."""
@@ -196,11 +196,11 @@ class Renderer:
         return args_str
 
     def _print_tool_output(self, e: Event) -> None:
-        style = self._style or ("red" if e.payload.get("is_error") else "dim")
+        style = self._style or ("dim red" if e.payload.get("is_error") else f"dim {FOCUS}")
         lines = (e.payload.get("content").strip() or "").splitlines() or ["(no output)"]
         shown = lines[:MAX_RESULT_LINES]
         for i, line in enumerate(shown):
-            prefix = " L " if i == 0 else "   "
+            prefix = "L " if i == 0 else ""
             self._say(Text(prefix + line, style=style), overflow="ellipsis", no_wrap=False)
         hidden = len(lines) - len(shown)
         if hidden > 0 or e.payload.get("truncated"):
