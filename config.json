@@ -1,11 +1,11 @@
 {
   "main": {
-    "provider": "openrouter",
-    "model": "nvidia/nemotron-3.5-super-vl:free",
+    "provider": "momo",
+    "model": "Qwen3.5-0.8B-Q8_0",
     "num_ctx": 50000,
-    "reasoning": true,
+    "reasoning": false,
     "reasoning_effort": "low",
-    "preserve_thinking": true,
+    "preserve_thinking": false,
     "temperature": 1
   },
   "researcher": {
