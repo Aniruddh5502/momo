@@ -131,7 +131,7 @@ class Renderer:
 
         context_pct = (context_fill / num_ctx * 100) if num_ctx else 0.0
         cache_pct = (cache_read / input_tokens * 100) if input_tokens else 0.0
-        self._say(f"[{self._pick('dim')}] context {context_pct:.0f}%  cache {cache_pct:.0f}%[/]")
+        self._say(f"[{self._pick('dim')}]context {context_pct:.0f}%  cache {cache_pct:.0f}%[/]")
 
     def _on_error(self, e: Event, live: bool) -> None:
         style = self._style or ("yellow" if e.payload.get("recoverable") else "bold red")
@@ -140,7 +140,7 @@ class Renderer:
     def _on_turn_end(self, e: Event, live: bool) -> None:
         if self.show_time and self._turn_start:
             dt = time.time() - self._turn_start
-            self._say(Text(f" worked for {dt:.0f}s", style=self._pick("dim")))
+            self._say(Text(f"worked for {dt:.0f}s", style=self._pick("dim")))
         self._turn_start = 0.0
 
     def _on_compaction(self, e: Event, live: bool) -> None:
