@@ -23,7 +23,7 @@ class AIMessageProcessor():
 
     def process_chunk(self, agent: str, chunk: AIMessageChunk) -> dict | None:
         provider = (self.config.get(agent) or {}).get("provider")
-        if provider in ("unsloth", "openrouter"):
+        if provider in ("unsloth", "openrouter","momo"):
             return self._unsloth_chunk_processor(chunk)
         return None
 
