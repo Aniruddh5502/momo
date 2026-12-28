@@ -5,7 +5,8 @@
     "num_ctx": 50000,
     "reasoning": true,
     "reasoning_effort": "low",
-    "preserve_thinking": true
+    "preserve_thinking": true,
+    "temperature": 1
   },
   "researcher": {
     "provider": "openrouter",
@@ -31,7 +32,7 @@
     "subagent_max_depth": 2
   },
   "_options": {
-    "provider": ["openrouter", "unsloth", "ollama"],
+    "provider": ["openrouter", "unsloth", "ollama", "momo"],
     "reasoning_effort": ["low", "medium", "high"]
   },
   "_descriptions": {

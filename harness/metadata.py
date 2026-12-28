@@ -16,7 +16,7 @@ class AIMessageProcessor():
         self.config = ConfigManager(agent_type=agent).get_config()
         
         provider = (self.config.get(agent) or {}).get("provider")
-        provider_list = ["unsloth", "openrouter"]
+        provider_list = ["unsloth", "openrouter","momo"]
         
         if provider and provider not in provider_list:
             console.print(f"[dim]No metadata processor for provider={provider!r}[/]")
