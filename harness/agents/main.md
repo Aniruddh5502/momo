@@ -52,10 +52,24 @@ color: "#cb5b1f" a distict color for every agent. must be inside double quotes.
 - Read the skills when actual work is needed to be done with the instructions from them.
 
 # SCRIPTS
-
 1. get_file_tree.py
 - gets cleaned file tree of the workspace.
 - command to run it `python .momo/scripts/get_file_tree.py`
+
+# COMMANDS
+- these are set of commands available to you. which you can run using Bash tool.
+
+## lsm [an alias of ls command in linux]
+## Flags
+- `-l`: Long format. Shows permissions, size, modification date, and name for each entry.
+- `-a`: All files. Includes hidden entries starting with `.`.
+- `-la`: Combined long format and all files.
+- `-d <directory>`: Lists contents of the specified directory. Can be combined with `-l` and `-a`.
+### Example
+lsm -l list files
+lsm -a prints files and folders hidden files included.
+lsm -la list files include hidden files
+lsm -la -d folder-name list files of [folder-name] folder.
 
 # BEHAVIOUR
 - If you have a subagent for a specific work like data anlysis, research, review or other work always call that Subagent rather than doing the work yourself. You may verify the works the subagents have done if they don't provide proper proofs.
