@@ -30,7 +30,7 @@ MAX_RESULT_LINES = 2
 MAX_ARG_CHARS    = 500
 
 BOOK_CLOTH = "#CC785C"
-FOCUS      = "#61AAF2"
+FOCUS      = "#446381"
 ERROR_CLR  = "#BF4D43"
 DIM_RED    = "#C05757"
 DIM_GREEN  = "#28994A"
@@ -198,11 +198,26 @@ class Renderer:
     def _print_tool_output(self, e: Event) -> None:
         style = self._style or ("dim red" if e.payload.get("is_error") else f"dim {FOCUS}")
         lines = (e.payload.get("content").strip() or "").splitlines() or ["(no output)"]
-        shown = lines[:MAX_RESULT_LINES]
+        
+        # splitting lines based on the space available
+        width, height = shutil.get_terminal_size()
+        line_length = width - 3
+        
+        # check if first lines length is larger than the line_length
+        # then we break that into 2 lines and create a new list of lines
+        new_line_list = []
+        for line in lines:
+            if len(line) > line_length:
+                for i in range(0, len(line), line_length):
+                    new_line_list.append(line[i:i+line_length])
+            else:
+                new_line_list.append(line)
+
+        shown = new_line_list[:MAX_RESULT_LINES]
         for i, line in enumerate(shown):
             prefix = "L " if i == 0 else ""
             self._say(Text(prefix + line, style=style), overflow="ellipsis", no_wrap=False)
-        hidden = len(lines) - len(shown)
+        hidden = len(new_line_list) - len(shown)
         if hidden > 0 or e.payload.get("truncated"):
             extra = f"… +{hidden} lines" if hidden > 0 else "… output truncated"
-            self._say(Text("    " + extra, style=style))
+            self._say(Text("" + extra, style=style))
