@@ -4,9 +4,9 @@ This file will handle models and interfacing
 import os, json
 from dotenv import load_dotenv
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional, Union
+from typing import TYPE_CHECKING
 from langchain_core.tools import BaseTool
-from langchain_openai import ChatOpenAI, OpenAI
+from langchain_openai import ChatOpenAI
 from langchain_ollama import ChatOllama
 from langchain_openrouter import ChatOpenRouter
 from langchain_core.messages import AIMessage
