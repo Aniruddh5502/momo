@@ -32,10 +32,10 @@ def _make_session() -> PromptSession:
         bindings = KeyBindings()
         
         # the key bindings or real time input handling
-        @bindings.add("escape", "enter")
+        @bindings.add("enter")
         def _submit(event):
             event.current_buffer.validate_and_handle()
-        @bindings.add("enter")
+        @bindings.add("escape","enter")
         def _newline(event):
             event.current_buffer.insert_text("\n")
             
