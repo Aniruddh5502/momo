@@ -13,7 +13,7 @@
     "model": "nvidia/nemotron-3.5-super-vl:free",
     "num_ctx": 50000,
     "reasoning": true,
-    "reasoning_effort": "medium",
+    "reasoning_effort": "high",
     "preserve_thinking": true,
     "temperature": 0.2
   },
@@ -34,17 +34,8 @@
     "subagent_max_depth": 2
   },
   "_options": {
-    "provider": [
-      "openrouter",
-      "unsloth",
-      "ollama",
-      "momo"
-    ],
-    "reasoning_effort": [
-      "low",
-      "medium",
-      "high"
-    ]
+    "provider": ["openrouter", "unsloth", "ollama", "momo"],
+    "reasoning_effort": ["low", "medium", "high"]
   },
   "_descriptions": {
     "provider": "Backend that serves the model. Sets the base URL and the API key variable",
