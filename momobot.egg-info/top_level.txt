@@ -1,7 +1,0 @@
-app
-cli
-harness
-model
-store
-tools
-utils
