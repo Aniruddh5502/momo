@@ -2,7 +2,7 @@
   "main": {
     "provider": "openrouter",
     "model": "nvidia/nemotron-3.5-super-vl:free",
-    "num_ctx": 50000,
+    "num_ctx": 70000,
     "reasoning": true,
     "reasoning_effort": "low",
     "preserve_thinking": true,
