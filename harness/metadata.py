@@ -6,7 +6,7 @@ from utils.config import ConfigManager
 from rich.console import Console
 from rich.markdown import Markdown
 
-console = Console()
+console = Console(force_terminal=True)
 
 config_manager = ConfigManager()
 
